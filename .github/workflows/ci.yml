@@ -1,0 +1,58 @@
+# CI for every pull request and for main (ticket #3, spec #2).
+#
+# channel: the channel server's outside-interface tests (bun test), on the
+#   victus self-hosted runner.
+# ios: XcodeGen project, app build and XCTest on a simulator, on the Mac
+#   self-hosted runner labelled `visionclaude`. Until that runner is
+#   registered this job stays queued.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  channel:
+    runs-on: [self-hosted, victus]
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ClaudeVision/channel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Test
+        run: bun test
+
+  ios:
+    runs-on: [self-hosted, macOS, visionclaude]
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ClaudeVision/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Build and test on a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
+          xcodebuild test \
+            -project ClaudeVision.xcodeproj \
+            -scheme ClaudeVision \
+            -destination "id=$udid" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO

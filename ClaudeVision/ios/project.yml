@@ -33,6 +33,20 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
+  ClaudeVisionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - ClaudeVisionTests
+    dependencies:
+      - target: ClaudeVision
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.claudevision.app.tests
+        DEVELOPMENT_TEAM: ""
+        SWIFT_VERSION: "5.9"
+
 schemes:
   ClaudeVision:
     build:
@@ -40,3 +54,7 @@ schemes:
         ClaudeVision: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - ClaudeVisionTests
