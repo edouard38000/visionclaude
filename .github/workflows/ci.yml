@@ -5,6 +5,9 @@
 # ios: XcodeGen project, app build and XCTest on a simulator, on the Mac
 #   self-hosted runner labelled `visionclaude`. Until that runner is
 #   registered this job stays queued.
+#
+# Both jobs run on Edouard's own machines, so pull requests from forks are
+# skipped: only branches of this repo run here.
 name: CI
 
 on:
@@ -17,10 +20,12 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; every push to main keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   channel:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, victus]
     timeout-minutes: 15
     defaults:
@@ -35,6 +40,7 @@ jobs:
         run: bun test
 
   ios:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, visionclaude]
     timeout-minutes: 45
     defaults:
@@ -48,8 +54,15 @@ jobs:
           xcodegen generate
       - name: Build and test on a simulator
         run: |
-          udid=$(xcrun simctl list devices available -j \
-            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
+          # Newest iOS runtime's first iPhone simulator.
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          def ver(k): return [int(n) for n in re.findall(r"\d+", k.split("iOS-")[-1])]
+          phones = [x["udid"] for k in sorted((k for k in d if ".iOS-" in k), key=ver, reverse=True)
+                    for x in d[k] if x["name"].startswith("iPhone")]
+          sys.exit("no iPhone simulator installed") if not phones else print(phones[0])
+          ')
           xcodebuild test \
             -project ClaudeVision.xcodeproj \
             -scheme ClaudeVision \
