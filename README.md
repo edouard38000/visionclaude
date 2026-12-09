@@ -247,7 +247,7 @@ Gateway Mode auto-discovers MCP servers from your Claude Desktop config and skil
 
 ### Other Brains (Gateway Mode)
 
-The gateway can answer with any OpenAI-compatible model instead of Claude. Set `BRAIN` and `BRAIN_MODEL` in `ClaudeVision/server/.env`:
+The gateway can answer with any OpenAI-compatible model instead of Claude, or with the Codex or Gemini CLI on your own subscription (below). Set `BRAIN` and `BRAIN_MODEL` in `ClaudeVision/server/.env`:
 
 | `BRAIN` | Base URL used | You must set |
 |---|---|---|
@@ -268,6 +268,24 @@ Optional for every OpenAI-compatible Brain:
 
 Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be reached or refuses, `/chat` answers `502` with `fallback: true`, so the app can try another Brain instead of going silent.
 
+#### Subscription CLI Brains: Codex and Gemini CLI
+
+With a ChatGPT plan or a Google AI plan you can answer with it instead of an API key: the gateway runs the vendor's own command-line tool, signed in to your account. Each answer counts against **your plan's usage limits**, like using the CLI yourself.
+
+| `BRAIN` | Runs | Your plan | Set up |
+|---|---|---|---|
+| `codex` | `codex exec --json` (Codex CLI) | ChatGPT (Plus, Pro, Business...) | `./scripts/setup-cli-brain.sh codex` (Mac) or `.\scripts\setup-cli-brain.ps1 codex` (Windows), from `ClaudeVision/server` |
+| `gemini-cli` | `gemini --output-format stream-json` (Gemini CLI) | Google AI plan with Gemini CLI | `./scripts/setup-cli-brain.sh gemini` or `.\scripts\setup-cli-brain.ps1 gemini` |
+
+The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and opens its sign-in; you finish the sign-in in your browser. Then set `BRAIN=codex` or `BRAIN=gemini-cli`, or add them to `BRAIN_CHOICES`.
+
+- One CLI run per Utterance. The next Utterance of the same conversation resumes the CLI's own session (`codex exec resume <id>`, `gemini --resume <id>`), so the CLI keeps the history.
+- Frames are written to temporary JPEG files, passed to the CLI (`-i` for Codex, an `@file` reference for Gemini) and deleted after the run.
+- The gateway's MCP servers are registered for each run (`-c mcp_servers...` for Codex; `.gemini/settings.json` in the run folder for Gemini, marked `trust` since nobody can approve a tool headless), so the CLI can use the same tools. `BRAIN_TOOLS=false` leaves them out.
+- `BRAIN_MODEL` (or `CODEX_MODEL`, `GEMINI_CLI_MODEL` for a choice) picks the CLI's model; empty uses the CLI's default. `BRAIN_COMMAND` points at the executable if it isn't on `PATH`. `BRAIN_TIMEOUT_MS` (default 180000) limits one run.
+- When the CLI is missing, signed out or out of plan limits, `/chat` answers `502` with `fallback: true`, and the error says how to sign in.
+- Google says Gemini CLI was replaced by Antigravity CLI for unpaid-tier and Google One users on 18 June 2026: check your plan still includes Gemini CLI.
+
 #### Several Brains, picked in the app
 
 `BRAIN` answers first. `BRAIN_CHOICES` adds others the app may switch to, for example `BRAIN_CHOICES=ollama,gemini`. A Brain other than `BRAIN` reads its settings under its own name instead of `BRAIN_`: `OLLAMA_MODEL`, `OLLAMA_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `LMSTUDIO_VISION=false`, `OPENAI_COMPATIBLE_BASE_URL`, and so on. A choice whose settings are missing is left out with a warning; startup goes on.
@@ -275,6 +293,42 @@ Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be
 `GET /config` lists them (`brains`: name, vision, tools, and `local` when it runs on the computer) and names the one answering (`brain`). `POST /config {"brain": "ollama"}` switches it, with that Brain's own model.
 
 In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only answers come with a later ticket, so today the app says no Brain can be reached. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
+
+#### Local model on the computer (Ollama)
+
+A model on your Mac or PC answers with no internet and sends nothing out. The setup scripts offer it as Step 3b, or on its own:
+
+```bash
+./setup.sh --ollama-only                 # Mac
+```
+
+```powershell
+.\setup.ps1 -OllamaOnly                  # Windows
+```
+
+The step installs Ollama if it's missing (`curl -fsSL https://ollama.com/install.sh | sh` on a Mac, `irm https://ollama.com/install.ps1 | iex` on Windows, both from ollama.com/download), picks a vision model for the machine, runs `ollama pull` for it, adds `ollama` to `BRAIN_CHOICES` and sets `OLLAMA_MODEL` in `ClaudeVision/server/.env`. When no Claude key is set it also sets `BRAIN=ollama`, so the gateway can start. Then it checks the model: Ollama answers, the model is pulled, it has vision, and it describes a test picture through the same Brain the gateway uses. Run the check again any time:
+
+```bash
+cd ClaudeVision && bun server/src/ollama-setup.ts check --model gemma4:e4b
+```
+
+**Download the model once while online.** After that it works offline. The model the setup picks:
+
+| Machine | Measured by | Model | Download |
+|---|---|---|---|
+| Mac with Apple Silicon, under 16 GB | unified memory | `gemma4:e2b` | ~5 GB |
+| Mac with Apple Silicon, 16–31 GB | unified memory | `gemma4:e4b` | ~7 GB |
+| Mac with Apple Silicon, 32 GB or more | unified memory | `gemma4:26b` | ~17 GB |
+| PC with a graphics card of 6–9 GB | graphics memory | `gemma4:e2b` | ~5 GB |
+| PC with a graphics card of 10–19 GB | graphics memory | `gemma4:e4b` | ~7 GB |
+| PC with a graphics card of 20 GB or more | graphics memory | `gemma4:26b` | ~17 GB |
+| No usable GPU (Intel Mac, PC without a 6 GB card) | RAM | `gemma4:e2b` under 16 GB, else `gemma4:e4b` | ~5–7 GB |
+
+These are a placeholder: the test script (#12) sets the default once it has run on a real Mac and Windows PC. Graphics memory comes from `nvidia-smi`, or on Windows from the AMD/Intel driver. You can answer "n" at the suggestion and type any Ollama model with vision.
+
+To see what the step would do without installing, downloading or writing anything: `./setup.sh --ollama-only --dry-run` (`.\setup.ps1 -OllamaOnly -DryRun`). Add `--ram-gb 8` / `--vram-gb 12` (`-RamGb`, `-VramGb`) to try other machines, and `--yes` (`-Yes`) to accept every default.
+
+**LM Studio instead.** If you prefer LM Studio, download a vision model in it, start its server (`lms server start`), and set `BRAIN_CHOICES=lmstudio` and `LMSTUDIO_MODEL=<the model id LM Studio shows>` in `server/.env` by hand; the setup scripts only install Ollama.
 
 ### Adding MCP Servers (Gateway Mode)
 
@@ -318,7 +372,7 @@ VisionClaude talks to every camera through one glasses interface (camera, mic, s
 | **iPhone camera** | Supported | Live video | Phone (or any Bluetooth headset) | Phone | AVFoundation |
 | **Meta** (Ray-Ban Meta, Oakley Meta, Meta Ray-Ban Display) | Supported | Live video | Glasses, as a Bluetooth headset | Glasses, as a Bluetooth headset | [Meta Wearables DAT](https://github.com/facebook/meta-wearables-dat-ios) (setup below) |
 | **Mentra Live** | Supported, not yet tested on the glasses | One photo per Look (1280x960), plus a slow preview photo | Glasses (PCM over Bluetooth LE) | Glasses, as a Bluetooth headset: pair them in iOS Settings › Bluetooth first | [MentraBluetoothSDK](https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios) (Apache-2.0) |
-| **Brilliant Labs Halo** | Planned ([#19](https://github.com/edouard38000/visionclaude/issues/19)) | One photo per Look (640x480) | Glasses (Bluetooth LE) | Glasses (bone conduction, over Bluetooth LE) | Halo's open BLE protocol (BSD-3) |
+| **Brilliant Labs Halo** | Supported (not yet tried on the glasses) | One photo per Look (640x480) | Glasses (16 kHz PCM over Bluetooth LE) | Glasses (bone conduction, PCM over Bluetooth LE) | Native CoreBluetooth port of [Halo's documented BLE protocol](https://docs.brilliant.xyz/halo/halo-sdk-bluetooth-specs/) and Lua API ([brilliant_sdk](https://github.com/brilliantlabsAR/brilliant_sdk), BSD-3). Turn Halo on and pick it in Settings; iOS asks to pair on first connect |
 | Simulated glasses | Debug builds only | Fixture photo | Fixture recording | Phone | For tests and trying the app without hardware |
 
 **Left out, and why.** These sell well but can't give their camera to an iPhone app today:
