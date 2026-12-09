@@ -299,6 +299,29 @@ struct ContentView: View {
         Task { await viewModel.sendText(text) }
     }
 
+    // MARK: - Brain badge (#30)
+
+    private var brainBadge: some View {
+        let online = viewModel.brainOnline
+        let local = viewModel.offeredBrains.first { .gateway($0.name) == viewModel.activeBrain }?.local ?? false
+        return HStack(spacing: 4) {
+            Circle()
+                .fill(online ? .green : .orange)
+                .frame(width: 6, height: 6)
+            if local {
+                Image(systemName: "desktopcomputer")
+                    .font(.system(size: 9, weight: .medium))
+            }
+            Text(viewModel.activeBrain.label)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .foregroundStyle(online ? .white : .white.opacity(0.6))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Brain: \(viewModel.activeBrain.label), \(online ? "online" : "offline")\(local ? ", on this computer" : "")")
+    }
+
     // MARK: - Top Bar
 
     private var topBar: some View {
@@ -313,6 +336,9 @@ struct ContentView: View {
                 Image(systemName: viewModel.connectionMode == .channel ? "bolt.fill" : "globe")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(viewModel.isConnected ? .white : .white.opacity(0.5))
+
+                // The Brain answering, with its own online/offline dot (#30)
+                brainBadge
 
                 Image(systemName: viewModel.glasses.icon)
                     .font(.system(size: 11, weight: .medium))

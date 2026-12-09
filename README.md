@@ -268,6 +268,14 @@ Optional for every OpenAI-compatible Brain:
 
 Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be reached or refuses, `/chat` answers `502` with `fallback: true`, so the app can try another Brain instead of going silent.
 
+#### Several Brains, picked in the app
+
+`BRAIN` answers first. `BRAIN_CHOICES` adds others the app may switch to, for example `BRAIN_CHOICES=ollama,gemini`. A Brain other than `BRAIN` reads its settings under its own name instead of `BRAIN_`: `OLLAMA_MODEL`, `OLLAMA_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `LMSTUDIO_VISION=false`, `OPENAI_COMPATIBLE_BASE_URL`, and so on. A choice whose settings are missing is left out with a warning; startup goes on.
+
+`GET /config` lists them (`brains`: name, vision, tools, and `local` when it runs on the computer) and names the one answering (`brain`). `POST /config {"brain": "ollama"}` switches it, with that Brain's own model.
+
+In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only answers come with a later ticket, so today the app says no Brain can be reached. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
+
 ### Adding MCP Servers (Gateway Mode)
 
 Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:

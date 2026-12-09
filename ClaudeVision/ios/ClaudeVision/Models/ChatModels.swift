@@ -10,6 +10,18 @@ struct ChatResponse: Decodable {
     let text: String
     let tool_calls: [ToolCallResult]
     let conversation_id: String
+    /// The gateway Brain that answered (#27); absent on older gateways.
+    let brain: String?
+    /// Frames that Brain could not look at (a text-only model).
+    let frames_skipped: Int?
+}
+
+/// The gateway's `/config`, as far as the app reads it (#30).
+struct GatewayConfig: Decodable {
+    /// The Brain answering now.
+    let brain: String?
+    /// The Brains it offers; absent on a gateway from before #30.
+    let brains: [OfferedBrain]?
 }
 
 struct ToolCallResult: Decodable {

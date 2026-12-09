@@ -5,7 +5,7 @@ import type { RequestQueue } from "../middleware.js";
 import type { ChatRequest, ChatResponse } from "../types.js";
 
 export function createChatRouter(
-  brain: Brain,
+  brains: { readonly current: Brain },
   conversations: ConversationStore,
   requestQueue?: RequestQueue
 ): Router {
@@ -25,6 +25,7 @@ export function createChatRouter(
       const frames = conversations.newFrames(id, body.images);
       const text = body.text || (frames.length ? "" : "(no new Frame)");
 
+      const brain = brains.current;
       // Queue the API call to prevent concurrent races
       const replyFn = () => brain.reply({ text, frames, conversationId: id }, turns);
 

@@ -30,6 +30,28 @@ class SessionViewModel: ObservableObject {
     @Published var isProcessing: Bool = false
     @Published var connectionMode: ClaudeBridge.ConnectionMode = .channel
 
+    // Brains (ticket #30): the one answering, those the gateway offers, and
+    // which ones failed since the last Connect.
+    @Published private(set) var activeBrain: BrainChoice = .claudeCode
+    @Published private(set) var offeredBrains: [OfferedBrain] = []
+    /// The gateway Brain answered its last message (gateway mode only).
+    @Published private(set) var gatewayBrainOnline = false
+    private var unreachableBrains = Set<BrainChoice>()
+
+    /// The order the app falls back in: the chosen Brain first, phone-only last.
+    var brainOrder: [BrainChoice] {
+        BrainRouter.order(chosen: config.brain, saved: config.brainOrder, offered: offeredBrains)
+    }
+
+    /// The active Brain can answer now: the channel is up, or the gateway Brain answered.
+    var brainOnline: Bool {
+        switch activeBrain {
+        case .claudeCode: return isConnected
+        case .gateway: return gatewayBrainOnline
+        case .phone: return false
+        }
+    }
+
     @Published var config: ClaudeConfig {
         didSet {
             bridge.updateConfig(config)
@@ -222,8 +244,18 @@ class SessionViewModel: ObservableObject {
 
     func connect() async {
         errorMessage = nil
+        unreachableBrains = []
+        activeBrain = config.brain
 
-        // Try channel mode first (WebSocket -> Claude Code session)
+        // A gateway Brain was picked in Settings: REST to the gateway, no channel.
+        if case .gateway = config.brain {
+            bridge.disconnect()
+            bridge.mode = .gateway
+            await connectGatewayBrain()
+            return
+        }
+
+        // Claude Code, the default: channel mode (WebSocket -> Claude Code session)
         bridge.mode = .channel
         bridge.connectWebSocket()
 
@@ -235,6 +267,121 @@ class SessionViewModel: ObservableObject {
             }
         } catch {
             print("[Session] Health check failed (channel may still connect via WS): \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Brains (ticket #30)
+
+    /// Reads the Brains the gateway at the Settings address offers (for the picker).
+    func refreshBrains() async {
+        if let gateway = try? await bridge.fetchGatewayConfig() {
+            offeredBrains = gateway.brains ?? []
+        }
+    }
+
+    /// Puts the first reachable Brain of the fallback order to work on the gateway.
+    private func connectGatewayBrain() async {
+        do {
+            offeredBrains = try await bridge.fetchGatewayConfig().brains ?? []
+        } catch {
+            print("[Session] Gateway /config unreachable: \(error.localizedDescription)")
+            offeredBrains = []
+        }
+        // The chosen Brain is tried first even when /config could not list it.
+        if case .gateway(let name) = config.brain, !offeredBrains.contains(where: { $0.name == name }) {
+            unreachableBrains.insert(config.brain)
+        }
+        let first = BrainRouter.next(in: brainOrder, after: nil, unreachable: unreachableBrains, offered: offeredBrains)
+        if case .gateway(let name) = first, (try? await bridge.useBrain(name)) != nil {
+            activeBrain = first
+            gatewayBrainOnline = true
+            bridge.isConnected = true
+            state = .idle
+            if first != config.brain {
+                noteFallback(from: config.brain, to: first)
+            }
+            return
+        }
+        if case .gateway = first { unreachableBrains.insert(first) }
+        _ = await switchToNextBrain(after: first)
+    }
+
+    /// Falling back on a connection error or a server-side failure (a 502 from a
+    /// Brain that can't be reached), not on a request the gateway refused.
+    private static func shouldFallBack(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        if case ClaudeBridgeError.serverError(let code, _) = error { return code == 0 || code >= 500 }
+        return false
+    }
+
+    /// Moves the gateway to the next Brain of the order that takes the switch.
+    /// Returns nil, and says so on screen, when only phone-only is left.
+    private func switchToNextBrain(after current: BrainChoice) async -> BrainChoice? {
+        var from = current
+        while true {
+            let next = BrainRouter.next(in: brainOrder, after: from, unreachable: unreachableBrains, offered: offeredBrains)
+            switch next {
+            case .gateway(let name):
+                if (try? await bridge.useBrain(name)) != nil {
+                    activeBrain = next
+                    gatewayBrainOnline = true
+                    bridge.isConnected = true
+                    return next
+                }
+                unreachableBrains.insert(next)
+                from = next
+            case .claudeCode:
+                // One address serves the channel or the gateway: no switch mid-session.
+                unreachableBrains.insert(next)
+                from = next
+            case .phone:
+                activeBrain = .phone
+                gatewayBrainOnline = false
+                bridge.isConnected = false
+                state = .idle
+                transcript.append(TranscriptMessage(
+                    role: .assistant,
+                    text: "No Brain can be reached. Phone-only answers are not built yet; check the computer and tap Connect."
+                ))
+                return nil
+            }
+        }
+    }
+
+    private func noteFallback(from failed: BrainChoice, to next: BrainChoice) {
+        transcript.append(TranscriptMessage(
+            role: .assistant,
+            text: "\(failed.label) can't be reached, so \(next.label) answers instead."
+        ))
+    }
+
+    /// Sends one message through the gateway, falling back along the order until a
+    /// Brain answers. Nil when none could.
+    private func gatewayReply(text: String, images: [Data]) async -> ChatResponse? {
+        if activeBrain == .phone {
+            // Everything failed last time: try the whole order again.
+            unreachableBrains = []
+            await connectGatewayBrain()
+            if activeBrain == .phone { return nil }
+        }
+        var current = activeBrain
+        while true {
+            do {
+                let response = try await bridge.chatREST(text: text, images: images)
+                gatewayBrainOnline = true
+                if let name = response.brain { activeBrain = .gateway(name) }
+                return response
+            } catch {
+                guard Self.shouldFallBack(error) else {
+                    errorMessage = error.localizedDescription
+                    return nil
+                }
+                unreachableBrains.insert(current)
+                gatewayBrainOnline = false
+                guard let next = await switchToNextBrain(after: current) else { return nil }
+                noteFallback(from: current, to: next)
+                current = next
+            }
         }
     }
 
@@ -570,9 +717,8 @@ class SessionViewModel: ObservableObject {
             // Reply comes back via onReply callback — don't set isProcessing = false here
 
         } else {
-            // Gateway mode: REST fallback
-            do {
-                let response = try await bridge.chatREST(text: fullText, images: image.map { [$0] } ?? [])
+            // Gateway mode: REST, falling back along the Brain order (#30)
+            if let response = await gatewayReply(text: fullText, images: image.map { [$0] } ?? []) {
                 transcript.append(TranscriptMessage(
                     role: .assistant,
                     text: response.text,
@@ -581,8 +727,7 @@ class SessionViewModel: ObservableObject {
                 state = .speaking
                 speechManager.speak(response.text)
                 observeSpeechCompletion()
-            } catch {
-                errorMessage = error.localizedDescription
+            } else {
                 state = .idle
             }
             isProcessing = false

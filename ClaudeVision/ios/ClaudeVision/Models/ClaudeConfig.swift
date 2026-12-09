@@ -13,6 +13,16 @@ struct ClaudeConfig: Codable {
     var elevenLabsAPIKey: String = ""
     var elevenLabsVoiceId: String = "21m00Tcm4TlvDq8ikWAM" // Rachel (default)
     var channelToken: String = ""
+    /// The Brain picked in Settings (#30). Optional so older configs still decode;
+    /// nil is Claude Code over the channel, the default.
+    var chosenBrain: BrainChoice?
+    /// The fallback order edited in Settings; nil is BrainRouter's default order.
+    var brainOrder: [BrainChoice]?
+
+    var brain: BrainChoice {
+        get { chosenBrain ?? .claudeCode }
+        set { chosenBrain = newValue }
+    }
 
     /// Where the computer side is, read from the Settings address field (#9).
     /// The field takes a bare host ("mac.local", "100.101.102.103", "mac.local:8790"),
@@ -82,6 +92,7 @@ struct ClaudeConfig: Codable {
     var chatURL: URL { baseURL.appendingPathComponent("chat") }
     var healthURL: URL { baseURL.appendingPathComponent("health") }
     var toolsURL: URL { baseURL.appendingPathComponent("tools") }
+    var configURL: URL { baseURL.appendingPathComponent("config") }
 
     // MARK: - Persistence
 

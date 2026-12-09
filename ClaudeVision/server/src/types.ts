@@ -26,6 +26,8 @@ export interface ChatResponse {
 // ── Config API ──
 
 export interface ConfigUpdate {
+  /** Switches the answering Brain to one of those /config lists. */
+  brain?: string;
   system_prompt?: string;
   model?: string;
   max_tokens?: number;
