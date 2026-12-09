@@ -1,11 +1,11 @@
 import { Router } from "express";
-import type { ClaudeClient } from "../claude-client.js";
+import type { Brain } from "../brain.js";
 import type { ConversationStore } from "../conversation.js";
 import type { RequestQueue } from "../middleware.js";
 import type { ChatRequest, ChatResponse } from "../types.js";
 
 export function createChatRouter(
-  claudeClient: ClaudeClient,
+  brain: Brain,
   conversations: ConversationStore,
   requestQueue?: RequestQueue
 ): Router {
@@ -20,42 +20,26 @@ export function createChatRouter(
         return;
       }
 
-      const { id, messages } = conversations.getOrCreate(body.conversation_id);
+      const { id, turns } = conversations.getOrCreate(body.conversation_id);
       // A Frame already sent in this conversation is not sent again.
-      const images = conversations.newFrames(id, body.images);
-      const text = body.text || (images.length ? "" : "(no new Frame)");
+      const frames = conversations.newFrames(id, body.images);
+      const text = body.text || (frames.length ? "" : "(no new Frame)");
 
       // Queue the API call to prevent concurrent races
-      const chatFn = () => claudeClient.chat(messages, text, images);
+      const replyFn = () => brain.reply({ text, frames, conversationId: id }, turns);
 
-      const { responseText, toolCalls } = requestQueue
-        ? await requestQueue.enqueue(chatFn)
-        : await chatFn();
-
-      // Update conversation history
-      const userContent: any[] = [];
-      if (images.length > 0) {
-        for (const img of images) {
-          userContent.push({
-            type: "image",
-            source: { type: "base64", media_type: "image/jpeg", data: img },
-          });
-        }
-      }
-      if (text) {
-        userContent.push({ type: "text", text });
-      }
+      const reply = requestQueue ? await requestQueue.enqueue(replyFn) : await replyFn();
 
       conversations.append(
         id,
-        { role: "user", content: userContent },
-        { role: "assistant", content: responseText }
+        { role: "user", text, frames },
+        { role: "assistant", text: reply.text }
       );
-      conversations.markFramesSent(id, images);
+      conversations.markFramesSent(id, frames);
 
       const response: ChatResponse = {
-        text: responseText,
-        tool_calls: toolCalls,
+        text: reply.text,
+        tool_calls: reply.toolCalls,
         conversation_id: id,
       };
 

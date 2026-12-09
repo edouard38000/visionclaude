@@ -1,24 +1,24 @@
 import { Router } from "express";
-import type { ClaudeClient } from "../claude-client.js";
-import type { ConfigUpdate } from "../types.js";
+import type { ConfigUpdate, ServerConfig } from "../types.js";
 
-export function createConfigRouter(claudeClient: ClaudeClient): Router {
+/** Reads and updates the live settings every Brain reads on each reply. */
+export function createConfigRouter(config: ServerConfig): Router {
   const router = Router();
 
   router.get("/", (_req, res) => {
-    res.json(claudeClient.getConfig());
+    res.json({ ...config });
   });
 
   router.post("/", (req, res) => {
     const body = req.body as ConfigUpdate;
 
-    const updates: Record<string, unknown> = {};
+    const updates: Partial<ServerConfig> = {};
     if (body.system_prompt !== undefined) updates.systemPrompt = body.system_prompt;
     if (body.model !== undefined) updates.model = body.model;
     if (body.max_tokens !== undefined) updates.maxTokens = body.max_tokens;
 
-    claudeClient.updateConfig(updates);
-    res.json({ updated: Object.keys(updates), config: claudeClient.getConfig() });
+    Object.assign(config, updates);
+    res.json({ updated: Object.keys(updates), config: { ...config } });
   });
 
   return router;

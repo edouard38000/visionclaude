@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { MCPManager } from "./mcp-manager.js";
-import { ClaudeClient } from "./claude-client.js";
+import { createBrain } from "./brain.js";
 import { ConversationStore } from "./conversation.js";
 import { SkillLoader } from "./skill-loader.js";
 import { gatewayAuth, rateLimiter, RequestQueue } from "./middleware.js";
@@ -41,8 +41,18 @@ async function main() {
   // ── Show Banner ──
   showBanner();
 
-  // ── Initialize MCP Manager ──
   const mcpManager = new MCPManager();
+  const config: ServerConfig = {
+    systemPrompt: DEFAULT_SYSTEM_PROMPT,
+    model: process.env.CLAUDE_MODEL || "claude-sonnet-4-20250514",
+    maxTokens: 4096,
+  };
+
+  // ── Brain (BRAIN in .env; Anthropic is the only one yet) ──
+  // Chosen before anything starts, so an unknown name fails fast.
+  const brain = createBrain(process.env.BRAIN, { mcpManager, config });
+
+  // ── Initialize MCP Manager ──
   await mcpManager.initialize();
 
   // ── Initialize Skill Loader ──
@@ -50,17 +60,7 @@ async function main() {
   skillLoader.load();
 
   // ── Build system prompt with skills ──
-  const systemPrompt = DEFAULT_SYSTEM_PROMPT + skillLoader.buildSystemPromptSection();
-
-  // ── Server config ──
-  const config: ServerConfig = {
-    systemPrompt,
-    model: process.env.CLAUDE_MODEL || "claude-sonnet-4-20250514",
-    maxTokens: 4096,
-  };
-
-  // ── Initialize Claude Client ──
-  const claudeClient = new ClaudeClient(mcpManager, config);
+  config.systemPrompt = DEFAULT_SYSTEM_PROMPT + skillLoader.buildSystemPromptSection();
 
   // ── Conversation store ──
   const conversations = new ConversationStore();
@@ -78,9 +78,9 @@ async function main() {
   app.use(rateLimiter(30));  // 30 requests per minute per IP
 
   // ── Routes ──
-  app.use("/chat", createChatRouter(claudeClient, conversations, requestQueue));
+  app.use("/chat", createChatRouter(brain, conversations, requestQueue));
   app.use("/health", createHealthRouter(mcpManager, conversations, skillLoader));
-  app.use("/config", createConfigRouter(claudeClient));
+  app.use("/config", createConfigRouter(config));
   app.use("/tools", createToolsRouter(mcpManager));
 
   // Skills endpoint
@@ -96,7 +96,7 @@ async function main() {
     skillLoader.reload();
     // Update system prompt with new skills
     const newPrompt = DEFAULT_SYSTEM_PROMPT + skillLoader.buildSystemPromptSection();
-    claudeClient.updateConfig({ systemPrompt: newPrompt });
+    config.systemPrompt = newPrompt;
     res.json({
       message: "Skills reloaded",
       skills: skillLoader.getSkillList(),

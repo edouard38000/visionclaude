@@ -331,7 +331,8 @@ ClaudeVision/
 ├── server/                     # Gateway Mode (standalone alternative)
 │   ├── src/
 │   │   ├── index.ts            # Express + branded ASCII console
-│   │   ├── claude-client.ts    # Claude API + vision + tool loop
+│   │   ├── brain.ts            # Brain interface (BRAIN picks the adapter)
+│   │   ├── brains/anthropic.ts # Claude API + vision + tool loop
 │   │   ├── mcp-manager.ts      # MCP server lifecycle (stdio + remote)
 │   │   ├── skill-loader.ts     # SKILL.md auto-discovery
 │   │   └── routes/             # REST endpoints
