@@ -1,11 +1,16 @@
 // A Brain answers an Utterance (spec #25, ticket #26). The gateway owns the
 // conversation (ids, history, which Frames were already sent); a Brain only
 // turns one Utterance plus that history into reply text, running any tool
-// calls through the MCP manager. Anthropic is the first adapter; the others
-// (OpenAI-compatible, subscription CLIs) plug in here.
+// calls through the MCP manager. Adapters: Anthropic, and any OpenAI-compatible
+// endpoint (OpenAI, Gemini, Ollama, LM Studio); subscription CLIs plug in here.
 import type { MCPManager } from "./mcp-manager.js";
 import type { ServerConfig, ToolCallResult } from "./types.js";
 import { AnthropicBrain } from "./brains/anthropic.js";
+import {
+  OPENAI_PRESETS,
+  OpenAICompatibleBrain,
+  openAISettings,
+} from "./brains/openai-compatible.js";
 
 /** What the user said (and saw) in one turn. */
 export interface Utterance {
@@ -24,7 +29,11 @@ export type Turn =
 export interface BrainReply {
   text: string;
   toolCalls: ToolCallResult[];
+  /** Frames this Brain could not look at (a text-only model); 0 or absent when none. */
+  framesSkipped?: number;
 }
+
+export { BrainUnavailableError } from "./brains/errors.js";
 
 export interface BrainCapabilities {
   /** Accepts Frames (images). */
@@ -44,11 +53,27 @@ export interface BrainDeps {
   mcpManager: MCPManager;
   /** Shared, live settings: /config changes are seen on the next reply. */
   config: ServerConfig;
+  /** Where adapter settings are read from; defaults to process.env. */
+  env?: Record<string, string | undefined>;
 }
 
 const BRAINS: Record<string, (deps: BrainDeps) => Brain> = {
   anthropic: (deps) => new AnthropicBrain(deps.mcpManager, deps.config),
+  ...Object.fromEntries(
+    Object.keys(OPENAI_PRESETS).map((preset) => [
+      preset,
+      (deps: BrainDeps) =>
+        new OpenAICompatibleBrain(
+          deps.mcpManager,
+          deps.config,
+          openAISettings(preset, deps.env ?? process.env)
+        ),
+    ])
+  ),
 };
+
+/** The names BRAIN accepts. */
+export const BRAIN_NAMES = Object.keys(BRAINS);
 
 export const DEFAULT_BRAIN = "anthropic";
 
