@@ -1,7 +1,7 @@
 import XCTest
-@testable import ClaudeVision
 
 // Seam 2 starts here (spec #2, ticket #3): pure Swift units tested without screens.
+// VisionMode.swift is compiled into this bundle (see project.yml), so no app host.
 final class VisionModeTests: XCTestCase {
     func testModesAreEqualWhenTheirIdsMatch() {
         let renamed = VisionMode(
