@@ -116,7 +116,7 @@ open ClaudeVision.xcodeproj
 - Follow Swift naming conventions (camelCase for variables, PascalCase for types)
 - Use `@Published` for observable state
 - Keep views small — extract subviews when they get long
-- Use the `FrameSource` protocol for new camera sources
+- New camera sources are Glasses adapters: implement the `Glasses` protocol under `ClaudeVision/ios/ClaudeVision/Glasses/Adapters/` and list the adapter in `GlassesRegistry.swift`
 
 ## Reporting Issues
 

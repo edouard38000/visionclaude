@@ -43,12 +43,19 @@ class SessionViewModel: ObservableObject {
         }
     }
 
-    // Frame sources
-    @Published var activeFrameSource: FrameSourceType = .iPhone {
-        didSet { switchFrameSource() }
+    // Glasses (ticket #16): every camera source, the phone's included, behind one interface
+    let allGlasses: [any Glasses]
+    @Published private(set) var activeGlassesID: String
+    @Published private(set) var glassesStatus: GlassesStatus = .disconnected
+    /// The active glasses have sent a preview image yet.
+    @Published private(set) var hasPreviewImage = false
+    /// The wearable the main screen's toggle goes back to from the phone camera.
+    private var lastWearableID: String?
+    private var glassesWatch = Set<AnyCancellable>()
+
+    var glasses: any Glasses {
+        allGlasses.first { $0.id == activeGlassesID } ?? allGlasses[0]
     }
-    @Published var frameSourceStatus: FrameSourceStatus = .disconnected
-    @Published var rayBanFrame: UIImage?
 
     // Mode system
     @Published var modeManager = ModeManager()
@@ -71,41 +78,37 @@ class SessionViewModel: ObservableObject {
     @Published var codeToastDetectedCode: DetectedCode?
 
     let bridge: ClaudeBridge
-    let speechManager = SpeechManager()
-    let cameraManager = CameraManager()
-    let rayBanManager = RayBanManager()
+    let speechManager: SpeechManager
+    private let replyVoice: ReplyVoice
     private var cancellables = Set<AnyCancellable>()
     /// The one watcher for the current reply's end; a newer reply replaces it.
     private var speechCompletionWatch: AnyCancellable?
 
-    init(config: ClaudeConfig = ClaudeConfig.load(), ownerVoice: OwnerVoiceConfig = OwnerVoiceConfig.load()) {
+    init(config: ClaudeConfig = ClaudeConfig.load(),
+         ownerVoice: OwnerVoiceConfig = OwnerVoiceConfig.load(),
+         glasses: [any Glasses]? = nil,
+         speechManager: SpeechManager? = nil) {
+        let glasses = glasses ?? GlassesRegistry.makeAll()
+        let speechManager = speechManager ?? SpeechManager()
         self.config = config
         self.ownerVoice = ownerVoice
         self.bridge = ClaudeBridge(config: config)
+        self.allGlasses = glasses
+        self.speechManager = speechManager
+        self.replyVoice = ReplyVoice(phone: speechManager)
+        let choice = GlassesChoice.load()
+        self.activeGlassesID = glasses.first { $0.id == choice.active }?.id ?? glasses[0].id
+        self.lastWearableID = choice.lastWearable
         speechManager.collectsUtteranceAudio = ownerVoice.enabled
         if ownerVoice.enabled { warmUpOwnerCheck() }
         setupBindings()
         setupBridgeCallbacks()
         setupCodeDetection()
-        rayBanManager.startMonitoringRegistration()
         speechManager.configureElevenLabs(
             apiKey: config.elevenLabsAPIKey,
             voiceId: config.elevenLabsVoiceId
         )
-
-        // Forward Ray-Ban frames for SwiftUI reactivity
-        rayBanManager.$latestImage
-            .receive(on: RunLoop.main)
-            .assign(to: &$rayBanFrame)
-
-        // Forward Ray-Ban connection status
-        rayBanManager.$connectionStatus
-            .receive(on: RunLoop.main)
-            .sink { [weak self] status in
-                guard let self, self.activeFrameSource == .rayBan else { return }
-                self.frameSourceStatus = status
-            }
-            .store(in: &cancellables)
+        watchActiveGlasses()
 
         // Forward bridge connection state
         bridge.$isConnected
@@ -128,21 +131,16 @@ class SessionViewModel: ObservableObject {
                 self.transcript.append(TranscriptMessage(role: .assistant, text: text))
                 self.isProcessing = false
 
-                if let audioUrl, let url = URL(string: audioUrl) {
-                    // The Reply voice, streamed from the channel server as it is made
-                    self.state = .speaking
-                    var headers: [String: String] = [:]
-                    if !self.config.channelToken.isEmpty {
-                        headers["Authorization"] = "Bearer \(self.config.channelToken)"
-                    }
-                    self.speechManager.playStreamedVoice(url: url, headers: headers, fallbackText: text)
-                    self.observeSpeechCompletion()
-                } else {
-                    // Fallback to local TTS
-                    self.state = .speaking
-                    self.speechManager.speak(text)
-                    self.observeSpeechCompletion()
+                // The Reply voice, streamed from the channel server as it is made, on
+                // the glasses' speaker or the phone's; without one, the phone's own voice.
+                self.state = .speaking
+                var headers: [String: String] = [:]
+                if !self.config.channelToken.isEmpty {
+                    headers["Authorization"] = "Bearer \(self.config.channelToken)"
                 }
+                self.replyVoice.play(text: text, audioURL: audioUrl.flatMap(URL.init(string:)),
+                                     headers: headers, on: self.glasses)
+                self.observeSpeechCompletion()
             }
         }
 
@@ -153,12 +151,12 @@ class SessionViewModel: ObservableObject {
                     self.state = .idle
                     self.errorMessage = nil
                     try? AudioSessionManager.shared.configureForVoiceChat()
-                    self.startActiveFrameSource()
+                    self.startActiveGlasses()
                 }
             }
         }
 
-        // Claude called look: answer with a fresh Frame from the active source.
+        // Claude called look: answer with a fresh Frame from the active glasses.
         bridge.onFrameRequest = { [weak self] request in
             Task { @MainActor [weak self] in
                 self?.answerFrameRequest(request)
@@ -175,14 +173,14 @@ class SessionViewModel: ObservableObject {
     // MARK: - QR/Barcode Detection
 
     private func setupCodeDetection() {
-        cameraManager.$lastDetectedCode
-            .compactMap { $0 }
-            .receive(on: RunLoop.main)
-            .sink { [weak self] code in
-                guard let self else { return }
-                self.handleDetectedCode(code)
-            }
-            .store(in: &cancellables)
+        for glasses in allGlasses {
+            glasses.detectedCodes?
+                .receive(on: RunLoop.main)
+                .sink { [weak self] code in
+                    self?.handleDetectedCode(code)
+                }
+                .store(in: &cancellables)
+        }
     }
 
     private func handleDetectedCode(_ code: DetectedCode) {
@@ -243,66 +241,98 @@ class SessionViewModel: ObservableObject {
     func disconnect() {
         speechManager.stopListening()
         speechManager.stopSpeaking()
-        cameraManager.stop()
-        rayBanManager.stop()
+        for glasses in allGlasses { glasses.stop() }
         bridge.disconnect()
-        frameSourceStatus = .disconnected
         state = .disconnected
     }
 
-    func connectGlasses() async {
-        await rayBanManager.register()
+    // MARK: - Glasses
+
+    private var glassesSettings: GlassesSettings {
+        GlassesSettings(frameInterval: config.videoFrameInterval)
     }
 
-    // MARK: - Frame Source
+    /// Picks the glasses the app uses (from Settings' brand list).
+    func selectGlasses(_ id: String) {
+        guard id != activeGlassesID, allGlasses.contains(where: { $0.id == id }) else { return }
+        let old = glasses
+        activeGlassesID = id
+        if glasses.capabilities.isWearable { lastWearableID = id }
+        GlassesChoice.save(active: id, lastWearable: lastWearableID)
+        switchGlasses(from: old)
+    }
 
-    private func switchFrameSource() {
-        cameraManager.stop()
-        rayBanManager.stop()
+    /// The main screen's toggle: phone camera <-> the last wearable picked.
+    func toggleGlasses() {
+        let target: (any Glasses)?
+        if glasses.capabilities.isWearable {
+            target = allGlasses.first { !$0.capabilities.isWearable }
+        } else {
+            target = allGlasses.first { $0.id == lastWearableID && $0.capabilities.isWearable }
+                ?? allGlasses.first { $0.capabilities.isWearable }
+        }
+        if let target { selectGlasses(target.id) }
+    }
 
-        if activeFrameSource == .rayBan {
-            // Reconfigure audio session for Bluetooth, then route mic
-            try? AudioSessionManager.shared.configureForVoiceChat()
-            // Retry mic routing after DAT SDK has had time to set up streaming
-            // The SDK may reset the audio route when it starts
-            for delay in [0.5, 1.5, 3.0] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                    AudioSessionManager.shared.routeToBluetoothMicIfAvailable()
-                }
-            }
-            if isConnected && !speechManager.isListening {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-                    self?.startListening()
-                }
+    private func switchGlasses(from old: any Glasses) {
+        for glasses in allGlasses { glasses.stop() }
+        watchActiveGlasses()
+        startActiveGlasses()
+
+        if speechManager.isListening, old.capabilities.mic == .pcmStream || glasses.capabilities.mic == .pcmStream {
+            // Listening moves to the new glasses' mic.
+            startListening()
+        } else if glasses.capabilities.isWearable, isConnected, !speechManager.isListening {
+            // Hands-free: start listening once the glasses' audio route has settled.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                guard let self, !self.speechManager.isListening else { return }
+                self.startListening()
             }
         }
-        startActiveFrameSource()
     }
 
-    private func startActiveFrameSource() {
+    private func watchActiveGlasses() {
+        glassesWatch.removeAll()
+        glassesStatus = glasses.status
+        glasses.statusPublisher
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.glassesStatus = $0 }
+            .store(in: &glassesWatch)
+        glasses.previewImagePublisher
+            .map { $0 != nil }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.hasPreviewImage = $0 }
+            .store(in: &glassesWatch)
+    }
+
+    /// The glasses `didBecomeActive` last ran for; a reconnect doesn't run it again.
+    private var activatedGlassesID: String?
+
+    /// Starts the active glasses (on each connection to the channel server and on a switch).
+    private func startActiveGlasses() {
         do {
-            switch activeFrameSource {
-            case .iPhone:
-                cameraManager.configure(
-                    frameInterval: config.videoFrameInterval,
-                    jpegQuality: config.videoJPEGQuality,
-                    longEdge: config.frameLongEdge ?? FramePrep.placeholderLongEdge
-                )
-                try cameraManager.start()
-                frameSourceStatus = .connected
-            case .rayBan:
-                rayBanManager.configure(
-                    frameInterval: config.videoFrameInterval,
-                    jpegQuality: config.videoJPEGQuality,
-                    longEdge: config.frameLongEdge ?? FramePrep.placeholderLongEdge
-                )
-                try rayBanManager.start()
+            if activatedGlassesID != glasses.id {
+                activatedGlassesID = glasses.id
+                glasses.didBecomeActive()
             }
+            glasses.apply(settings: glassesSettings)
+            try glasses.start()
             errorMessage = nil
         } catch {
-            frameSourceStatus = .error(error.localizedDescription)
+            glassesStatus = .error(error.localizedDescription)
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// The glasses' own PCM mic when they have one and are connected;
+    /// otherwise the iOS audio route (the phone's mic, or a Bluetooth headset).
+    private var micInput: MicInput {
+        if glasses.capabilities.mic == .pcmStream, glasses.status.isConnected,
+           let stream = glasses.micBuffers() {
+            return .pcm(stream)
+        }
+        return .audioRoute
     }
 
     // MARK: - Interrupt
@@ -334,7 +364,7 @@ class SessionViewModel: ObservableObject {
             speechManager.stopSpeaking()
         }
         do {
-            try speechManager.startListening()
+            try speechManager.startListening(from: micInput)
             state = .listening
             errorMessage = nil
         } catch {
@@ -427,7 +457,7 @@ class SessionViewModel: ObservableObject {
         }
         speechManager.stopListening()
         do {
-            try speechManager.startVoiceprintRecording()
+            try speechManager.startVoiceprintRecording(from: micInput)
             state = .idle
             voiceprintStatus = .recording
         } catch {
@@ -471,29 +501,25 @@ class SessionViewModel: ObservableObject {
 
     // MARK: - Look (ticket #6)
 
-    /// A normal request gets the newest prepped Frame; a high-detail one gets
-    /// the newest full image, sized to the high-detail long edge. No Frame
-    /// yet: a no-Frame answer, and the server falls back to the newest it has.
+    /// A Look on the active glasses through Frame prep, at the usual size or,
+    /// for a high-detail request, the high-detail size (the usual one if that
+    /// fails). No Frame: a no-Frame answer, and the server falls back to the
+    /// newest it has.
     private func answerFrameRequest(_ request: FrameRequest) {
-        let source = activeFrameSource == .rayBan ? "rayban" : "iphone"
-        let latest: Data? = activeFrameSource == .rayBan ? rayBanManager.latestFrame : cameraManager.latestFrame
-        let full: UIImage? = activeFrameSource == .rayBan ? rayBanManager.latestImage : cameraManager.latestImage
-        guard request.detail == .high, let full else {
-            bridge.sendFrame(request, image: latest, source: source, sent: .normal)
-            return
-        }
-        let longEdge = request.longEdge(normal: config.frameLongEdge ?? FramePrep.placeholderLongEdge)
+        let glasses = self.glasses
+        let normal = config.frameLongEdge ?? FramePrep.placeholderLongEdge
         let quality = config.videoJPEGQuality
-        Task.detached(priority: .userInitiated) { [weak self] in
-            let data = FramePrep.jpeg(from: full, longEdge: longEdge, jpegQuality: quality)
-            await MainActor.run {
-                guard let self else { return }
-                if let data {
-                    self.bridge.sendFrame(request, image: data, source: source, sent: .high)
-                } else {
-                    self.bridge.sendFrame(request, image: latest, source: source, sent: .normal)
-                }
+        Task { [weak self] in
+            var frame: Frame?
+            var sent = FrameRequest.Detail.normal
+            if request.detail == .high {
+                frame = try? await Look.frame(from: glasses, longEdge: request.longEdge(normal: normal), jpegQuality: quality)
+                if frame != nil { sent = .high }
             }
+            if frame == nil {
+                frame = try? await Look.frame(from: glasses, longEdge: normal, jpegQuality: quality)
+            }
+            self?.bridge.sendFrame(request, image: frame?.jpeg, source: frame?.source ?? glasses.channelSource, sent: sent)
         }
     }
 
@@ -517,17 +543,14 @@ class SessionViewModel: ObservableObject {
         let modeContext = modeManager.activeMode.systemPrompt
         let fullText = "[Mode: \(modeManager.activeMode.name)] \(modeContext)\n\nUser: \(text)"
 
-        // Grab latest frame
-        var image: Data?
-        let source: String
-        switch activeFrameSource {
-        case .iPhone:
-            image = cameraManager.consumeFrame()
-            source = "iphone"
-        case .rayBan:
-            image = rayBanManager.consumeFrame()
-            source = "rayban"
-        }
+        // A Look on the active glasses
+        let frame = try? await Look.frame(
+            from: glasses,
+            longEdge: config.frameLongEdge ?? FramePrep.placeholderLongEdge,
+            jpegQuality: config.videoJPEGQuality
+        )
+        let image = frame?.jpeg
+        let source = frame?.source ?? glasses.channelSource
 
         if bridge.mode == .channel {
             // Channel mode: send via WebSocket or HTTP upload

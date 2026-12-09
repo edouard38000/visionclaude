@@ -1,30 +1,20 @@
-import Foundation
 import AVFoundation
+import Combine
+import Foundation
 import UIKit
 
-// MARK: - Detected Code Model
+// MARK: - Phone camera adapter
 
-struct DetectedCode: Equatable {
-    let type: String
-    let value: String
-    let timestamp: Date
-
-    static func == (lhs: DetectedCode, rhs: DetectedCode) -> Bool {
-        lhs.type == rhs.type && lhs.value == rhs.value
-    }
-}
-
-// MARK: - Camera Manager
-
-class CameraManager: NSObject, ObservableObject, FrameSource {
-    @Published var latestFrame: Data?
-    @Published var latestImage: UIImage?
+/// The iPhone's own back camera as a Glasses adapter: live video, the phone's
+/// mic and speaker through the iOS audio route, and QR/barcode detection.
+/// (Glasses conformance is in an extension so the capture callbacks, which run
+/// on the camera's queues, stay off the main actor.)
+final class PhoneCamera: NSObject, ObservableObject {
+    @Published private(set) var latestImage: UIImage?
     @Published private(set) var isRunning: Bool = false
-    @Published private(set) var connectionStatus: FrameSourceStatus = .disconnected
+    @Published private(set) var connectionStatus: GlassesStatus = .disconnected
     @Published var frameCount: Int = 0
-    @Published var lastDetectedCode: DetectedCode?
-
-    let sourceType: FrameSourceType = .iPhone
+    private let codes = PassthroughSubject<DetectedCode, Never>()
 
     let captureSession = AVCaptureSession()
     private let videoOutput = AVCaptureVideoDataOutput()
@@ -33,8 +23,6 @@ class CameraManager: NSObject, ObservableObject, FrameSource {
     private let metadataQueue = DispatchQueue(label: "camera.metadata")
     private var lastCaptureTime: Date = .distantPast
     private var frameInterval: TimeInterval = 1.0
-    private var jpegQuality: CGFloat = 0.5
-    private var longEdge: Int = FramePrep.placeholderLongEdge
     private var isConfigured = false
 
     // QR/Barcode debounce
@@ -54,12 +42,6 @@ class CameraManager: NSObject, ObservableObject, FrameSource {
         .aztec,
         .dataMatrix
     ]
-
-    func configure(frameInterval: TimeInterval = 1.0, jpegQuality: CGFloat = 0.5, longEdge: Int = FramePrep.placeholderLongEdge) {
-        self.frameInterval = frameInterval
-        self.jpegQuality = jpegQuality
-        self.longEdge = longEdge
-    }
 
     func start() throws {
         guard !isRunning else { return }
@@ -150,22 +132,41 @@ class CameraManager: NSObject, ObservableObject, FrameSource {
         connectionStatus = .disconnected
     }
 
-    func consumeFrame() -> Data? {
-        // Return latest frame but DON'T nil it — keep it available
-        // until a new frame replaces it
-        let frame = latestFrame
-        if frame != nil {
-            print("[Camera] Consuming frame (\(frame!.count) bytes)")
-        } else {
-            print("[Camera] No frame available to consume")
-        }
-        return frame
+}
+
+// MARK: - Glasses
+
+extension PhoneCamera: Glasses {
+    var id: String { "iphone" }
+    var displayName: String { "iPhone camera" }
+    var icon: String { "camera.fill" }
+    var channelSource: String { "iphone" }
+    var capabilities: GlassesCapabilities {
+        GlassesCapabilities(camera: .liveVideo, mic: .iosAudioRoute, speaker: .iosAudioRoute,
+                            maxPhotoSize: CGSize(width: 1920, height: 1080), isWearable: false)
+    }
+
+    var status: GlassesStatus { connectionStatus }
+    var statusPublisher: AnyPublisher<GlassesStatus, Never> { $connectionStatus.eraseToAnyPublisher() }
+    var preview: GlassesPreview { .captureSession(captureSession) }
+    var latestPreviewImage: UIImage? { latestImage }
+    var previewImagePublisher: AnyPublisher<UIImage?, Never> { $latestImage.eraseToAnyPublisher() }
+    var detectedCodes: AnyPublisher<DetectedCode, Never>? { codes.eraseToAnyPublisher() }
+
+    func apply(settings: GlassesSettings) {
+        processingQueue.async { self.frameInterval = settings.frameInterval }
+    }
+
+    /// The newest frame (kept every `frameInterval`), full size.
+    func look() async throws -> UIImage {
+        guard let latestImage else { throw GlassesError.noFrame }
+        return latestImage
     }
 }
 
 // MARK: - Video Frame Capture
 
-extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
+extension PhoneCamera: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date()
         guard now.timeIntervalSince(lastCaptureTime) >= frameInterval else { return }
@@ -174,14 +175,12 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         let ciImage = CIImage(cvPixelBuffer: imageBuffer)
-        // Full-size image for the on-screen preview; the upload goes through FramePrep.
+        // Full-size image; a Look sends it through Frame prep.
         guard let cgImage = FramePrep.context.createCGImage(ciImage, from: ciImage.extent) else { return }
 
         let uiImage = UIImage(cgImage: cgImage)
-        guard let jpegData = FramePrep.jpeg(from: ciImage, longEdge: longEdge, jpegQuality: Double(jpegQuality)) else { return }
 
         DispatchQueue.main.async { [weak self] in
-            self?.latestFrame = jpegData
             self?.latestImage = uiImage
             self?.frameCount += 1
         }
@@ -190,7 +189,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
 
 // MARK: - QR/Barcode Metadata Detection
 
-extension CameraManager: AVCaptureMetadataOutputObjectsDelegate {
+extension PhoneCamera: AVCaptureMetadataOutputObjectsDelegate {
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
         guard let metadataObject = metadataObjects.first,
               let readableObject = metadataObject as? AVMetadataMachineReadableCodeObject,
@@ -216,7 +215,7 @@ extension CameraManager: AVCaptureMetadataOutputObjectsDelegate {
         print("[Camera] Detected \(codeType): \(stringValue.prefix(100))")
 
         DispatchQueue.main.async { [weak self] in
-            self?.lastDetectedCode = detected
+            self?.codes.send(detected)
             // Haptic feedback on detection
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }

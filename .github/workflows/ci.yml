@@ -39,6 +39,8 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Test
+        # Every test run gets ~20 min; the runner kills the step's whole process tree.
+        timeout-minutes: 20
         run: bun test
 
   gateway:
@@ -72,6 +74,8 @@ jobs:
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
       - name: Build and test on a simulator
+        # Every test run gets ~20 min; the runner kills the step's whole process tree.
+        timeout-minutes: 20
         run: |
           # Newest iOS runtime's first iPhone simulator.
           udid=$(xcrun simctl list devices available -j | python3 -c '
