@@ -45,7 +45,7 @@ function Write-Utf8File($path, $text) {
 
 # Adds a folder to PATH for this session (after an install).
 function Add-SessionPath($dir) {
-    if ((Test-Path $dir) -and -not (($env:Path -split ';') -contains $dir)) {
+    if ((Test-Path -LiteralPath $dir) -and -not (($env:Path -split ';') -contains $dir)) {
         $env:Path = "$dir;$env:Path"
     }
 }
@@ -154,6 +154,12 @@ function Test-Dependencies {
             Write-Fail 'winget not found. Install Node.js 18+ from https://nodejs.org and re-run.'
             exit 1
         }
+        if ((Test-Command 'node') -and [int]((& node -v) -replace '^v', '').Split('.')[0] -lt 18) {
+            Write-Info 'Upgrading Node.js...'
+            & winget upgrade --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements
+            Write-Warn 'Open a new PowerShell window so the new Node.js is used, then re-run this script.'
+            exit 1
+        }
         if (-not (Test-Command 'node')) {
             Write-Info 'Installing Node.js...'
             & winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements
@@ -169,7 +175,9 @@ function Test-Dependencies {
         if (-not (Test-Command 'claude')) {
             Write-Info 'Installing Claude Code CLI...'
             & npm install -g @anthropic-ai/claude-code
-            Write-Ok 'Claude Code CLI installed'
+            Add-SessionPath "$env:APPDATA\npm"
+            if (Test-Command 'claude') { Write-Ok 'Claude Code CLI installed' }
+            else { Write-Fail 'Claude Code CLI install failed. Install manually: npm install -g @anthropic-ai/claude-code' }
         }
     }
 }
@@ -182,8 +190,8 @@ function Set-ApiKey {
     $envFile = Join-Path $ScriptDir 'server\.env'
     $apiKey = ''
 
-    if (Test-Path $envFile) {
-        $line = Select-String -Path $envFile -Pattern '^ANTHROPIC_API_KEY=' | Select-Object -First 1
+    if (Test-Path -LiteralPath $envFile) {
+        $line = Select-String -LiteralPath $envFile -Pattern '^ANTHROPIC_API_KEY=' | Select-Object -First 1
         if ($line) {
             $existing = $line.Line.Substring('ANTHROPIC_API_KEY='.Length)
             if ($existing -and $existing -ne 'sk-ant-...' -and $existing.Length -gt 16) {
@@ -246,7 +254,7 @@ function Set-ElevenLabs {
 # =======================================================================
 function Build-Gateway {
     Write-Step 'Step 4/7 - Building Gateway Server'
-    Push-Location (Join-Path $ScriptDir 'server')
+    Push-Location -LiteralPath (Join-Path $ScriptDir 'server')
     try {
         Write-Info 'Installing npm dependencies...'
         & npm install --silent
@@ -264,10 +272,10 @@ function Build-Gateway {
     } finally { Pop-Location }
 
     $mcpConfig = Join-Path $env:APPDATA 'Claude\claude_desktop_config.json'
-    if (Test-Path $mcpConfig) {
+    if (Test-Path -LiteralPath $mcpConfig) {
         $count = 0
         try {
-            $cfg = Get-Content $mcpConfig -Raw | ConvertFrom-Json
+            $cfg = Get-Content -LiteralPath $mcpConfig -Raw | ConvertFrom-Json
             if ($cfg.mcpServers) { $count = @($cfg.mcpServers.PSObject.Properties).Count }
         } catch {}
         Write-Ok "Found Claude Desktop config with $count MCP server(s)"
@@ -323,19 +331,21 @@ function Set-ChannelMode {
     if (-not (Test-Command 'claude')) {
         Write-Info 'Installing Claude Code CLI...'
         & npm install -g @anthropic-ai/claude-code
+        Add-SessionPath "$env:APPDATA\npm"
         if (Test-Command 'claude') { Write-Ok 'Claude Code CLI installed' }
         else { Write-Fail 'Claude Code CLI install failed. Install manually: npm install -g @anthropic-ai/claude-code' }
     } else { Write-Ok 'Claude Code CLI installed' }
 
     Write-Info 'Installing channel server dependencies...'
-    Push-Location (Join-Path $ScriptDir 'channel')
+    Push-Location -LiteralPath (Join-Path $ScriptDir 'channel')
     try { & bun install --no-summary } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { Write-Fail 'bun install failed in channel\'; return }
     Write-Ok 'Channel dependencies installed'
 
     $channelPath = Join-Path $ScriptDir 'channel\server.ts'
     $mcpJson = Join-Path (Split-Path $ScriptDir -Parent) '.mcp.json'
-    if (Test-Path $mcpJson) {
-        if (Select-String -Path $mcpJson -Pattern 'visionclaude' -Quiet) {
+    if (Test-Path -LiteralPath $mcpJson) {
+        if (Select-String -LiteralPath $mcpJson -Pattern 'visionclaude' -Quiet) {
             Write-Ok 'VisionClaude already configured in .mcp.json'
         } else {
             Write-Warn ".mcp.json exists but doesn't have visionclaude - add it manually:"
@@ -370,7 +380,11 @@ Write-Host ''
 Write-Host '  > Starting VisionClaude Gateway...' -ForegroundColor DarkYellow
 Set-Location (Join-Path $PSScriptRoot 'server')
 if (-not (Test-Path 'node_modules')) { Write-Host '  Installing dependencies...'; npm install --silent }
-if (-not (Test-Path 'dist')) { Write-Host '  Building...'; npx tsc }
+if (-not (Test-Path 'dist')) {
+    Write-Host '  Building...'
+    npx tsc
+    if ($LASTEXITCODE -ne 0) { Write-Host '  Build failed: run npx tsc in server\ to see why.' -ForegroundColor Red; exit 1 }
+}
 npm start
 '@
     Write-Utf8File (Join-Path $ScriptDir 'start.ps1') $start
@@ -394,18 +408,18 @@ function Show-Summary {
     Write-Dim "3. Copy the token from the dashboard; host for the phone: $address"
     Write-Host ''
     Write-Host '  GATEWAY MODE (Standalone alternative)' -ForegroundColor DarkYellow
-    Write-Dim "cd `"$ScriptDir\server`"; npm start    (or .\start.ps1)"
+    Write-Dim "cd `"$ScriptDir\server`"; npm start    (or powershell -ExecutionPolicy Bypass -File .\start.ps1)"
     Write-Dim "Health: http://${address}:18790/health"
     Write-Host ''
 
-    if ((Test-Command 'claude') -and (Test-Path $mcpJson) -and (Select-String -Path $mcpJson -Pattern 'visionclaude' -Quiet)) {
+    if ((Test-Command 'claude') -and (Test-Path -LiteralPath $mcpJson) -and (Select-String -LiteralPath $mcpJson -Pattern 'visionclaude' -Quiet)) {
         if (Confirm-Step 'Launch Channel Mode now? (opens dashboard + Claude Code)') {
             Set-Location $root
             & claude --dangerously-load-development-channels 'server:visionclaude'
             exit $LASTEXITCODE
         }
     }
-    if (Test-Path (Join-Path $ScriptDir 'server\dist\index.js')) {
+    if (Test-Path -LiteralPath (Join-Path $ScriptDir 'server\dist\index.js')) {
         if (Confirm-Step 'Launch Gateway Mode now?') {
             Set-Location (Join-Path $ScriptDir 'server')
             & npm start
