@@ -14,20 +14,54 @@ struct ClaudeConfig: Codable {
     var elevenLabsVoiceId: String = "21m00Tcm4TlvDq8ikWAM" // Rachel (default)
     var channelToken: String = ""
 
+    /// Where the computer side is, read from the Settings address field (#9).
+    /// The field takes a bare host ("mac.local", "100.101.102.103", "mac.local:8790"),
+    /// which talks plain http/ws on `gatewayPort`, or a full address with a scheme
+    /// ("https://mac.tailnet.ts.net" from `tailscale serve`), whose https/wss scheme
+    /// makes every URL secure and whose own port (or the scheme's default) wins.
+    struct Endpoint: Equatable {
+        var secure: Bool
+        var host: String
+        /// nil: the scheme's default port (443 for https/wss).
+        var port: Int?
+    }
+
+    var endpoint: Endpoint {
+        let raw = gatewayHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasScheme = raw.contains("://")
+        if let comps = URLComponents(string: hasScheme ? raw : "http://\(raw)"),
+           let host = comps.host, !host.isEmpty {
+            let scheme = comps.scheme?.lowercased() ?? "http"
+            let secure = scheme == "https" || scheme == "wss"
+            return Endpoint(secure: secure, host: host, port: comps.port ?? (secure ? nil : gatewayPort))
+        }
+        return Endpoint(secure: false, host: raw, port: gatewayPort)
+    }
+
+    /// The address field carries its own scheme, so Port may not be used.
+    var addressHasScheme: Bool { gatewayHost.contains("://") }
+
+    private func components(scheme: (_ secure: Bool) -> String, path: String) -> URLComponents {
+        let endpoint = self.endpoint
+        var comps = URLComponents()
+        comps.scheme = scheme(endpoint.secure)
+        comps.host = endpoint.host
+        comps.port = endpoint.port
+        comps.path = path
+        return comps
+    }
+
     var baseURL: URL {
-        URL(string: "http://\(gatewayHost):\(gatewayPort)")!
+        components(scheme: { $0 ? "https" : "http" }, path: "").url
+            ?? URL(string: "http://invalid.invalid")!
     }
 
     var wsURL: URL {
-        var comps = URLComponents()
-        comps.scheme = "ws"
-        comps.host = gatewayHost
-        comps.port = gatewayPort
-        comps.path = "/ws"
+        var comps = components(scheme: { $0 ? "wss" : "ws" }, path: "/ws")
         if !channelToken.isEmpty {
             comps.queryItems = [URLQueryItem(name: "token", value: channelToken)]
         }
-        return comps.url!
+        return comps.url ?? URL(string: "ws://invalid.invalid/ws")!
     }
 
     /// A server file path (e.g. a Reply's "/files/<name>") as a full URL with the
@@ -44,6 +78,7 @@ struct ClaudeConfig: Codable {
         return comps.url
     }
 
+    var uploadURL: URL { baseURL.appendingPathComponent("upload") }
     var chatURL: URL { baseURL.appendingPathComponent("chat") }
     var healthURL: URL { baseURL.appendingPathComponent("health") }
     var toolsURL: URL { baseURL.appendingPathComponent("tools") }

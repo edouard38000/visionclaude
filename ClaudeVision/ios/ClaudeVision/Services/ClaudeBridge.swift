@@ -185,7 +185,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     /// Upload image via HTTP multipart (for large images, avoids base64 bloat over WS)
     func uploadImage(text: String, image: Data, source: String = "iphone") async throws {
-        let url = URL(string: "http://\(config.gatewayHost):\(config.gatewayPort)/upload")!
+        let url = config.uploadURL
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         if !config.channelToken.isEmpty {

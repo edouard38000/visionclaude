@@ -116,10 +116,11 @@ struct SettingsView: View {
         Section {
             HStack(spacing: 14) {
                 settingIcon("server.rack", color: .blue)
-                Text("Host")
+                Text("Address")
                 Spacer()
-                TextField("hostname.local", text: $config.gatewayHost)
+                TextField("mac.local or https://…ts.net", text: $config.gatewayHost)
                     .multilineTextAlignment(.trailing)
+                    .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .foregroundStyle(.secondary)
@@ -136,6 +137,7 @@ struct SettingsView: View {
                     .multilineTextAlignment(.trailing)
                     .keyboardType(.numberPad)
                     .foregroundStyle(.secondary)
+                    .disabled(config.addressHasScheme)
             }
 
             HStack(spacing: 14) {
@@ -184,7 +186,7 @@ struct SettingsView: View {
                 .textCase(nil)
                 .font(.subheadline.weight(.semibold))
         } footer: {
-            Text("Enter the address of your VisionClaude gateway server. The channel token enables direct Claude Code integration.")
+            Text("Enter your computer's name or IP to connect on your Wi-Fi, or its https:// address (from tailscale serve) to connect from anywhere; an https:// address brings its own port. The channel token enables direct Claude Code integration.")
         }
     }
 
