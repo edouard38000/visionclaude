@@ -8,7 +8,9 @@ options:
 packages:
   meta-wearables-dat-ios:
     url: https://github.com/facebook/meta-wearables-dat-ios
-    from: "0.5.0"
+    # Exact pin: 0.6.0 dropped StreamSession(streamSessionConfig:deviceSelector:)
+    # and 0.7.0 renamed StreamSession to Stream, both used by RayBanManager.swift.
+    exactVersion: "0.5.0"
 
 targets:
   ClaudeVision:
