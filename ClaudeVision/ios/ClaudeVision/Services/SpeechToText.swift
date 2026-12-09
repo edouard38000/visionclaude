@@ -205,8 +205,9 @@ final class SpeechToText: ObservableObject {
     // MARK: Voiceprint reading (Owner-only listening)
 
     /// Records the owner's reading through the same input as live listening,
-    /// without speech-to-text.
+    /// without speech-to-text. A second start while one runs does nothing.
     func startVoiceprintRecording(from mic: MicInput) throws {
+        guard !isRecordingVoiceprint else { return }
         stopListening()
         let buffer = voiceprintAudio
         buffer.reset()
@@ -238,6 +239,8 @@ final class SpeechToText: ObservableObject {
 
     private func startEngine(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
         // Reset to pick up the current route (iPhone mic vs Bluetooth).
+        // A second tap on the input node crashes: drop the old one first.
+        stopEngine()
         audioEngine.reset()
         let inputNode = audioEngine.inputNode
         // The node's ACTUAL format adapts to the active route

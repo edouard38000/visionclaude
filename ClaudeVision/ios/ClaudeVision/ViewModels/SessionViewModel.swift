@@ -306,10 +306,17 @@ class SessionViewModel: ObservableObject {
             .store(in: &glassesWatch)
     }
 
+    /// The glasses `didBecomeActive` last ran for; a reconnect doesn't run it again.
+    private var activatedGlassesID: String?
+
     /// Starts the active glasses (on each connection to the channel server and on a switch).
     private func startActiveGlasses() {
         do {
-            glasses.didBecomeActive(settings: glassesSettings)
+            if activatedGlassesID != glasses.id {
+                activatedGlassesID = glasses.id
+                glasses.didBecomeActive()
+            }
+            glasses.apply(settings: glassesSettings)
             try glasses.start()
             errorMessage = nil
         } catch {

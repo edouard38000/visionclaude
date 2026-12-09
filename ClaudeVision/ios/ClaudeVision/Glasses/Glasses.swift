@@ -29,8 +29,11 @@ protocol Glasses: AnyObject {
     /// Connects and starts the camera (stream or photo-ready).
     func start() throws
     func stop()
-    /// Called once each time the wearer picks these glasses, before `start()`.
-    func didBecomeActive(settings: GlassesSettings)
+    /// Called before each `start()`, also on a channel reconnect.
+    func apply(settings: GlassesSettings)
+    /// Called once each time the wearer picks these glasses (and for the
+    /// choice restored at launch), before `start()`; not on reconnects.
+    func didBecomeActive()
 
     // MARK: Camera
 
@@ -66,7 +69,8 @@ protocol Glasses: AnyObject {
 
 extension Glasses {
     var detectedCodes: AnyPublisher<DetectedCode, Never>? { nil }
-    func didBecomeActive(settings: GlassesSettings) {}
+    func apply(settings: GlassesSettings) {}
+    func didBecomeActive() {}
     func micBuffers() -> AsyncStream<AVAudioPCMBuffer>? { nil }
     func play(audio: Data) async throws { throw GlassesError.noSpeaker }
     func stopPlayback() {}

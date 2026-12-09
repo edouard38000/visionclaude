@@ -119,6 +119,21 @@ final class GlassesContractTests: XCTestCase {
         XCTAssertFalse(speechToText.isRecordingVoiceprint)
     }
 
+    func testSecondVoiceprintStartKeepsTheFirstRecording() async throws {
+        let glasses = try simulated()
+        try glasses.start()
+        let speechToText = SpeechToText(recognizer: FakeRecognizer(finalText: ""))
+        try speechToText.startVoiceprintRecording(from: .pcm(try XCTUnwrap(glasses.micBuffers())))
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+
+        // Would install a second tap on the iOS input node if it ran.
+        try speechToText.startVoiceprintRecording(from: .audioRoute)
+
+        XCTAssertTrue(speechToText.isRecordingVoiceprint)
+        let audio = speechToText.stopVoiceprintRecording()
+        XCTAssertEqual(audio.samples.count, try fixtureFrames(), "the first recording was not reset")
+    }
+
     func testMicSaysTheFixtureOnlyAsOftenAsAsked() async throws {
         let glasses = try XCTUnwrap(SimulatedGlasses(bundle: bundle, utterances: 1))
         var first = 0

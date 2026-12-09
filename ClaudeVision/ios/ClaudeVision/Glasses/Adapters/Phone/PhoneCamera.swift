@@ -153,7 +153,7 @@ extension PhoneCamera: Glasses {
     var previewImagePublisher: AnyPublisher<UIImage?, Never> { $latestImage.eraseToAnyPublisher() }
     var detectedCodes: AnyPublisher<DetectedCode, Never>? { codes.eraseToAnyPublisher() }
 
-    func didBecomeActive(settings: GlassesSettings) {
+    func apply(settings: GlassesSettings) {
         processingQueue.async { self.frameInterval = settings.frameInterval }
     }
 

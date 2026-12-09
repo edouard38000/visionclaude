@@ -43,7 +43,7 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
 
     /// The mic is the glasses' HFP headset: route iOS input to it, and again
     /// after DAT has set up streaming, which may reset the audio route.
-    func didBecomeActive(settings: GlassesSettings) {
+    func didBecomeActive() {
         try? AudioSessionManager.shared.configureForVoiceChat()
         for delay in [0.5, 1.5, 3.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
