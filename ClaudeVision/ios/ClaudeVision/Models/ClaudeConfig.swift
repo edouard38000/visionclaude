@@ -5,6 +5,10 @@ struct ClaudeConfig: Codable {
     var gatewayPort: Int = 18790
     var videoFrameInterval: TimeInterval = 1.0
     var videoJPEGQuality: Double = 0.85
+    /// Long edge, in pixels, every Frame is resized to before upload (FramePrep).
+    /// Optional so configs saved before it existed still decode; nil means
+    /// FramePrep.placeholderLongEdge until the test report sets the default.
+    var frameLongEdge: Int?
     var speechPauseThreshold: TimeInterval = 1.5
     var elevenLabsAPIKey: String = ""
     var elevenLabsVoiceId: String = "21m00Tcm4TlvDq8ikWAM" // Rachel (default)

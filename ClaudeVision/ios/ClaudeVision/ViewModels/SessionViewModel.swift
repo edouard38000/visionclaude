@@ -248,11 +248,19 @@ class SessionViewModel: ObservableObject {
         do {
             switch activeFrameSource {
             case .iPhone:
-                cameraManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
+                cameraManager.configure(
+                    frameInterval: config.videoFrameInterval,
+                    jpegQuality: config.videoJPEGQuality,
+                    longEdge: config.frameLongEdge ?? FramePrep.placeholderLongEdge
+                )
                 try cameraManager.start()
                 frameSourceStatus = .connected
             case .rayBan:
-                rayBanManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
+                rayBanManager.configure(
+                    frameInterval: config.videoFrameInterval,
+                    jpegQuality: config.videoJPEGQuality,
+                    longEdge: config.frameLongEdge ?? FramePrep.placeholderLongEdge
+                )
                 try rayBanManager.start()
             }
             errorMessage = nil

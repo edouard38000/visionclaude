@@ -34,6 +34,7 @@ class CameraManager: NSObject, ObservableObject, FrameSource {
     private var lastCaptureTime: Date = .distantPast
     private var frameInterval: TimeInterval = 1.0
     private var jpegQuality: CGFloat = 0.5
+    private var longEdge: Int = FramePrep.placeholderLongEdge
     private var isConfigured = false
 
     // QR/Barcode debounce
@@ -54,9 +55,10 @@ class CameraManager: NSObject, ObservableObject, FrameSource {
         .dataMatrix
     ]
 
-    func configure(frameInterval: TimeInterval = 1.0, jpegQuality: CGFloat = 0.5) {
+    func configure(frameInterval: TimeInterval = 1.0, jpegQuality: CGFloat = 0.5, longEdge: Int = FramePrep.placeholderLongEdge) {
         self.frameInterval = frameInterval
         self.jpegQuality = jpegQuality
+        self.longEdge = longEdge
     }
 
     func start() throws {
@@ -172,11 +174,11 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         let ciImage = CIImage(cvPixelBuffer: imageBuffer)
-        let context = CIContext()
-        guard let cgImage = context.createCGImage(ciImage, from: ciImage.extent) else { return }
+        // Full-size image for the on-screen preview; the upload goes through FramePrep.
+        guard let cgImage = FramePrep.context.createCGImage(ciImage, from: ciImage.extent) else { return }
 
         let uiImage = UIImage(cgImage: cgImage)
-        guard let jpegData = uiImage.jpegData(compressionQuality: jpegQuality) else { return }
+        guard let jpegData = FramePrep.jpeg(from: ciImage, longEdge: longEdge, jpegQuality: Double(jpegQuality)) else { return }
 
         DispatchQueue.main.async { [weak self] in
             self?.latestFrame = jpegData

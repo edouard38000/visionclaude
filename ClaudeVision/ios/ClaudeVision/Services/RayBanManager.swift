@@ -35,13 +35,15 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
 
     private var frameInterval: TimeInterval = 1.0
     private var jpegQuality: CGFloat = 0.5
+    private var longEdge: Int = FramePrep.placeholderLongEdge
     private var lastCaptureTime: Date = .distantPast
 
     // MARK: - Configuration
 
-    func configure(frameInterval: TimeInterval = 1.0, jpegQuality: CGFloat = 0.5) {
+    func configure(frameInterval: TimeInterval = 1.0, jpegQuality: CGFloat = 0.5, longEdge: Int = FramePrep.placeholderLongEdge) {
         self.frameInterval = frameInterval
         self.jpegQuality = jpegQuality
+        self.longEdge = longEdge
     }
 
     // MARK: - Registration (MUST complete before streaming)
@@ -189,7 +191,7 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
                 let now = Date()
                 if now.timeIntervalSince(self.lastCaptureTime) >= self.frameInterval {
                     self.lastCaptureTime = now
-                    if let jpegData = uiImage.jpegData(compressionQuality: self.jpegQuality) {
+                    if let jpegData = FramePrep.jpeg(from: uiImage, longEdge: self.longEdge, jpegQuality: Double(self.jpegQuality)) {
                         self.latestFrame = jpegData
                         print("[RayBan] Captured JPEG frame (\(jpegData.count) bytes)")
                     }
