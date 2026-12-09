@@ -334,6 +334,7 @@ ClaudeVision/
 │   │   ├── brain.ts            # Brain interface (BRAIN picks the adapter)
 │   │   ├── brains/anthropic.ts # Claude API + vision + tool loop
 │   │   ├── mcp-manager.ts      # MCP server lifecycle (stdio + remote)
+│   │   ├── ollama-setup.ts     # Local model: pick, .env, health check (setup scripts)
 │   │   ├── skill-loader.ts     # SKILL.md auto-discovery
 │   │   └── routes/             # REST endpoints
 │   └── skills/                 # Built-in skills

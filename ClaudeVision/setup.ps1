@@ -4,7 +4,20 @@
 #   powershell -ExecutionPolicy Bypass -File .\setup.ps1
 # Works in Windows PowerShell 5.1 and PowerShell 7+. This file is ASCII only
 # on purpose: PowerShell 5.1 misreads UTF-8 scripts that have no BOM.
+#
+# Options (ticket #29):
+#   -OllamaOnly  only the local model step (install Ollama, pull a model, write server\.env)
+#   -DryRun      show what would be installed, pulled and written; change nothing
+#   -Yes         accept every default
+#   -RamGb N / -VramGb N   pretend this much RAM / graphics memory when picking the model
 # =======================================================================
+param(
+    [switch]$OllamaOnly,
+    [switch]$DryRun,
+    [switch]$Yes,
+    [double]$RamGb = 0,
+    [double]$VramGb = -1
+)
 
 $ErrorActionPreference = 'Stop'
 $ScriptDir = $PSScriptRoot
@@ -23,6 +36,7 @@ function Write-Info($text) { Write-Host "  ->   $text" -ForegroundColor Cyan }
 function Write-Dim($text)  { Write-Host "       $text" -ForegroundColor DarkGray }
 
 function Confirm-Step($question) {
+    if ($Yes) { Write-Host "  > $question [Y/n] y"; return $true }
     $answer = Read-Host "  > $question [Y/n]"
     return -not ($answer -match '^(n|no)$')
 }
@@ -250,6 +264,112 @@ function Set-ElevenLabs {
 }
 
 # =======================================================================
+# STEP 3b: Local Model with Ollama (Optional, ticket #29)
+# =======================================================================
+# Shared logic (model pick, .env, health check) is in server\src\ollama-setup.ts.
+# -DryRun prints what would be installed, pulled and written, and does none of it.
+function Test-OllamaUp {
+    try {
+        Invoke-WebRequest -Uri 'http://localhost:11434/api/tags' -UseBasicParsing -TimeoutSec 2 | Out-Null
+        return $true
+    } catch { return $false }
+}
+
+function Start-Ollama {
+    if (Test-OllamaUp) { return $true }
+    if ($DryRun) { Write-Dim '[dry run] would start Ollama (ollama serve)'; return $true }
+    Start-Process -FilePath 'ollama' -ArgumentList 'serve' -WindowStyle Hidden
+    for ($i = 0; $i -lt 20; $i++) {
+        if (Test-OllamaUp) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+function Set-Ollama {
+    Write-Step 'Step 3b - Local Model with Ollama (Optional)'
+    Write-Host '  A model on this computer answers even without internet.' -ForegroundColor DarkYellow
+    Write-Dim 'Free and private, slower than Claude. It downloads once, while online.'
+    Write-Host ''
+
+    if (-not (Confirm-Step 'Set up a local model with Ollama?')) {
+        Write-Dim 'Skipped - run .\setup.ps1 -OllamaOnly later to add it'
+        return
+    }
+
+    $helper = Join-Path $ScriptDir 'server\src\ollama-setup.ts'
+    if (-not (Test-Command 'bun')) {
+        Write-Fail 'Bun is needed for this step: powershell -c "irm bun.sh/install.ps1 | iex"'
+        return
+    }
+
+    # 1. Ollama itself (install command from ollama.com/download)
+    if (Test-Command 'ollama') {
+        Write-Ok "Ollama found: $(& ollama --version 2>$null | Select-Object -Last 1)"
+    } else {
+        Write-Warn 'Ollama not installed'
+        Write-Info 'Installer: irm https://ollama.com/install.ps1 | iex'
+        if (-not (Confirm-Step 'Install Ollama now?')) {
+            Write-Dim 'Skipped - install it from https://ollama.com/download, then run .\setup.ps1 -OllamaOnly'
+            return
+        }
+        if ($DryRun) {
+            Write-Dim '[dry run] would run: irm https://ollama.com/install.ps1 | iex'
+        } else {
+            & powershell -NoProfile -Command 'irm https://ollama.com/install.ps1 | iex'
+            Add-SessionPath "$env:LOCALAPPDATA\Programs\Ollama"
+            if (-not (Test-Command 'ollama')) {
+                Write-Fail 'Ollama install failed. Install it from https://ollama.com/download'
+                return
+            }
+        }
+    }
+
+    # 2. The model that suits this PC (RAM, and the graphics card's memory)
+    $pickArgs = @('pick')
+    if ($RamGb -gt 0) { $pickArgs += @('--ram-gb', "$RamGb") }
+    if ($VramGb -ge 0) { $pickArgs += @('--vram-gb', "$VramGb") }
+    $picked = & bun $helper @pickArgs
+    if ($LASTEXITCODE -ne 0 -or -not $picked) { Write-Fail 'Could not pick a model'; return }
+    $model, $why = "$picked".Split("`t", 2)
+    Write-Info "Suggested model: $model ($why)"
+    if (-not (Confirm-Step "Use $model?")) {
+        $model = Read-Host '  > Model to pull (a vision model, e.g. gemma4:e2b)'
+        if (-not $model) { Write-Dim 'Skipped'; return }
+    }
+
+    # 3. Running, then the one download
+    if (-not (Start-Ollama)) {
+        Write-Fail 'Ollama is not answering on localhost:11434. Open Ollama, then run .\setup.ps1 -OllamaOnly'
+        return
+    }
+    Write-Info "Downloading $model (once; needs internet)..."
+    if ($DryRun) {
+        Write-Dim "[dry run] would run: ollama pull $model"
+    } else {
+        & ollama pull $model
+        if ($LASTEXITCODE -ne 0) { Write-Fail "ollama pull $model failed"; return }
+    }
+
+    # 4. server\.env: BRAIN_CHOICES gets ollama, OLLAMA_MODEL the model
+    $envFile = Join-Path $ScriptDir 'server\.env'
+    if ($DryRun) {
+        Write-Dim '[dry run] server\.env would become:'
+        & bun $helper env --file $envFile --model $model --dry-run | ForEach-Object { Write-Dim "  $_" }
+        Write-Dim "[dry run] would check: bun server\src\ollama-setup.ts check --model $model"
+        return
+    }
+    & bun $helper env --file $envFile --model $model
+    Write-Ok "server\.env: ollama added to BRAIN_CHOICES, OLLAMA_MODEL=$model"
+
+    # 5. Health check: reachable, pulled, vision, answers a picture
+    Write-Info "Checking $model answers a picture (the first answer loads it, give it a minute)..."
+    & bun $helper check --model $model | ForEach-Object { Write-Host "    $_" }
+    if ($LASTEXITCODE -eq 0) { Write-Ok 'Local model ready - pick it in the app: Settings -> Brain' }
+    else { Write-Warn "Check failed. Rerun it with: bun server\src\ollama-setup.ts check --model $model" }
+}
+
+# =======================================================================
 # STEP 4: Build Gateway Server
 # =======================================================================
 function Build-Gateway {
@@ -438,6 +558,11 @@ function Show-Summary {
 # =======================================================================
 # Main
 # =======================================================================
+if ($OllamaOnly) {
+    Set-Ollama
+    exit 0
+}
+
 Clear-Host
 Show-Logo
 Show-Welcome
@@ -457,12 +582,14 @@ Write-Host ''
 
 if (Confirm-Step 'Use Channel Mode? (Recommended - connects to Claude Code)') {
     Set-ElevenLabs
+    Set-Ollama
     Show-IosSteps
     Set-ChannelMode
 } else {
     Write-Dim 'Using Gateway Mode - will need your Anthropic API key.'
     Set-ApiKey
     Set-ElevenLabs
+    Set-Ollama
     Build-Gateway
     Show-IosSteps
     New-StartScript

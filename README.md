@@ -276,6 +276,42 @@ Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be
 
 In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only answers come with a later ticket, so today the app says no Brain can be reached. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
 
+#### Local model on the computer (Ollama)
+
+A model on your Mac or PC answers with no internet and sends nothing out. The setup scripts offer it as Step 3b, or on its own:
+
+```bash
+./setup.sh --ollama-only                 # Mac
+```
+
+```powershell
+.\setup.ps1 -OllamaOnly                  # Windows
+```
+
+The step installs Ollama if it's missing (`curl -fsSL https://ollama.com/install.sh | sh` on a Mac, `irm https://ollama.com/install.ps1 | iex` on Windows, both from ollama.com/download), picks a vision model for the machine, runs `ollama pull` for it, adds `ollama` to `BRAIN_CHOICES` and sets `OLLAMA_MODEL` in `ClaudeVision/server/.env`. When no Claude key is set it also sets `BRAIN=ollama`, so the gateway can start. Then it checks the model: Ollama answers, the model is pulled, it has vision, and it describes a test picture through the same Brain the gateway uses. Run the check again any time:
+
+```bash
+cd ClaudeVision && bun server/src/ollama-setup.ts check --model gemma4:e4b
+```
+
+**Download the model once while online.** After that it works offline. The model the setup picks:
+
+| Machine | Measured by | Model | Download |
+|---|---|---|---|
+| Mac with Apple Silicon, under 16 GB | unified memory | `gemma4:e2b` | ~5 GB |
+| Mac with Apple Silicon, 16–31 GB | unified memory | `gemma4:e4b` | ~7 GB |
+| Mac with Apple Silicon, 32 GB or more | unified memory | `gemma4:26b` | ~17 GB |
+| PC with a graphics card of 6–9 GB | graphics memory | `gemma4:e2b` | ~5 GB |
+| PC with a graphics card of 10–19 GB | graphics memory | `gemma4:e4b` | ~7 GB |
+| PC with a graphics card of 20 GB or more | graphics memory | `gemma4:26b` | ~17 GB |
+| No usable GPU (Intel Mac, PC without a 6 GB card) | RAM | `gemma4:e2b` under 16 GB, else `gemma4:e4b` | ~5–7 GB |
+
+These are a placeholder: the test script (#12) sets the default once it has run on a real Mac and Windows PC. Graphics memory comes from `nvidia-smi`, or on Windows from the AMD/Intel driver. You can answer "n" at the suggestion and type any Ollama model with vision.
+
+To see what the step would do without installing, downloading or writing anything: `./setup.sh --ollama-only --dry-run` (`.\setup.ps1 -OllamaOnly -DryRun`). Add `--ram-gb 8` / `--vram-gb 12` (`-RamGb`, `-VramGb`) to try other machines, and `--yes` (`-Yes`) to accept every default.
+
+**LM Studio instead.** If you prefer LM Studio, download a vision model in it, start its server (`lms server start`), and set `BRAIN_CHOICES=lmstudio` and `LMSTUDIO_MODEL=<the model id LM Studio shows>` in `server/.env` by hand; the setup scripts only install Ollama.
+
 ### Adding MCP Servers (Gateway Mode)
 
 Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
