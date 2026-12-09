@@ -148,6 +148,16 @@ async function until<T>(get: () => T | undefined, ms = 5_000): Promise<T> {
   throw new Error(`condition not met after ${ms}ms`)
 }
 
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]
+
+function inboxFiles(): string[] {
+  try {
+    return readdirSync(join(stateDir, 'inbox'))
+  } catch {
+    return []
+  }
+}
+
 function outboxFiles(): string[] {
   try {
     return readdirSync(join(stateDir, 'outbox'))
@@ -158,9 +168,9 @@ function outboxFiles(): string[] {
 
 // ── MCP tools ───────────────────────────────────────────────────────────────
 
-test('lists the reply and edit_message tools', async () => {
+test('lists the reply, edit_message and look tools', async () => {
   const { tools } = await client.listTools()
-  expect(tools.map(t => t.name).sort()).toEqual(['edit_message', 'reply'])
+  expect(tools.map(t => t.name).sort()).toEqual(['edit_message', 'look', 'reply'])
   const reply = tools.find(t => t.name === 'reply')!
   expect(reply.inputSchema.required).toEqual(['text'])
 })
@@ -228,7 +238,7 @@ test('upload refuses without the token', async () => {
   expect(await res.json()).toMatchObject({ error: 'unauthorized' })
 })
 
-test('upload with an image saves it and delivers it to Claude', async () => {
+test('upload with an image saves the Frame and delivers the text without it', async () => {
   const form = new FormData()
   form.set('id', 'up-1')
   form.set('text', 'what is this')
@@ -240,22 +250,22 @@ test('upload with an image saves it and delivers it to Claude', async () => {
   const n = await note
   expect(n.content).toBe('what is this')
   expect(n.meta).toMatchObject({ chat_id: 'rayban', message_id: 'up-1', user: 'phone', source: 'rayban' })
-  expect(n.meta.file_path).toStartWith(join(stateDir, 'inbox'))
-  expect(n.meta.file_path).toEndWith('-rayban.jpg')
-  expect([...readFileSync(n.meta.file_path)]).toEqual([0xff, 0xd8, 0xff, 1, 2, 3])
+  expect(n.meta.file_path).toBeUndefined() // Utterances carry no Frame by default (ticket #6)
+  const saved = inboxFiles().filter(f => f.endsWith('-rayban.jpg'))
+  expect(saved.map(f => [...readFileSync(join(stateDir, 'inbox', f))])).toContainEqual([0xff, 0xd8, 0xff, 1, 2, 3])
 })
 
-test('upload accepts the file field and the token as a query parameter', async () => {
+test('upload accepts the file field and the token as a query parameter; an image alone is a Frame only', async () => {
+  const before = seenNotes.length
   const form = new FormData()
   form.set('id', 'up-2')
-  form.set('file', new File([new Uint8Array([9, 9])], 'pic.png', { type: 'image/png' }))
-  const note = nextChannelNote('up-2')
+  form.set('file', new File([new Uint8Array(PNG)], 'pic.png', { type: 'image/png' }))
   const res = await fetch(base(`/upload?token=${TOKEN}`), { method: 'POST', body: form })
   expect(res.status).toBe(204)
-  const n = await note
-  expect(n.content).toBe('(image from iphone)')
-  expect(n.meta.source).toBe('iphone')
-  expect(n.meta.file_path).toEndWith('-iphone.png')
+  const saved = await until(() => inboxFiles().find(f => f.endsWith('-iphone.png')))
+  expect([...readFileSync(join(stateDir, 'inbox', saved))]).toEqual(PNG)
+  await Bun.sleep(200)
+  expect(seenNotes.slice(before).map(x => x.meta.message_id)).not.toContain('up-2')
 })
 
 test('upload without an image delivers text only', async () => {
@@ -454,15 +464,17 @@ test('websocket text message is delivered to Claude', async () => {
   ws.close()
 })
 
-test('websocket base64 image is saved and delivered', async () => {
+test('websocket base64 image is saved as a Frame, not delivered', async () => {
   const { ws } = await openPhone()
-  const note = nextChannelNote('ws-2')
-  ws.send(JSON.stringify({ id: 'ws-2', image: Buffer.from([1, 2, 3, 4]).toString('base64') }))
+  const before = seenNotes.length
+  ws.send(JSON.stringify({ id: 'ws-2', image: Buffer.from([0xff, 0xd8, 0xff, 4]).toString('base64') }))
+  const note = nextChannelNote('ws-2b')
+  ws.send(JSON.stringify({ id: 'ws-2b', text: 'after the frame' }))
   const n = await note
-  expect(n.content).toBe('(image from iphone)')
-  expect(n.meta.file_path).toStartWith(join(stateDir, 'inbox'))
-  expect(n.meta.file_path).toEndWith('-iphone.jpg')
-  expect([...readFileSync(n.meta.file_path)]).toEqual([1, 2, 3, 4])
+  expect(n.meta.file_path).toBeUndefined()
+  expect(seenNotes.slice(before).map(x => x.meta.message_id)).toEqual(['ws-2b'])
+  const saved = inboxFiles().filter(f => f.endsWith('-iphone.jpg'))
+  expect(saved.map(f => [...readFileSync(join(stateDir, 'inbox', f))])).toContainEqual([0xff, 0xd8, 0xff, 4])
   ws.close()
 })
 

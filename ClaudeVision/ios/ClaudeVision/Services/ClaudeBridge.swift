@@ -19,6 +19,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     var onReply: ((String, String?) -> Void)?    // (text, audioURL?)
     var onStatus: ((String) -> Void)?
     var onThinking: ((String) -> Void)?
+    var onFrameRequest: ((FrameRequest) -> Void)?  // look (ticket #6)
     var onDisconnect: (() -> Void)?
 
     private var webSocket: URLSessionWebSocketTask?
@@ -125,6 +126,11 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
                 let thinkText = json["text"] as? String ?? ""
                 self.onThinking?(thinkText)
 
+            case "frame_request":
+                if let request = FrameRequest(json: json) {
+                    self.onFrameRequest?(request)
+                }
+
             default:
                 break
             }
@@ -161,6 +167,20 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
         }
 
         print("[Bridge] Sent: \"\(text.prefix(60))\" source=\(source) image=\(image != nil)")
+    }
+
+    /// Answer a frame request (Claude's `look`) with a fresh Frame, or with
+    /// none (`image` nil) so the server stops waiting.
+    func sendFrame(_ request: FrameRequest, image: Data?, source: String, sent: FrameRequest.Detail? = nil) {
+        let message = image.map { request.answer(image: $0, source: source, sent: sent) } ?? request.noFrameAnswer()
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: message),
+              let jsonString = String(data: jsonData, encoding: .utf8) else { return }
+        webSocket?.send(.string(jsonString)) { error in
+            if let error {
+                print("[Bridge] Frame send error: \(error)")
+            }
+        }
+        print("[Bridge] Answered look: \(image.map { "\($0.count / 1024)KB Frame" } ?? "no Frame")")
     }
 
     /// Upload image via HTTP multipart (for large images, avoids base64 bloat over WS)

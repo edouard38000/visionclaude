@@ -1,11 +1,12 @@
-// The MCP tools the channel offers Claude. A new tool (Look, ticket #5) is
-// one more module in this folder and one more entry in `tools`.
+// The MCP tools the channel offers Claude. A new tool is one more module in
+// this folder and one more entry in `tools`.
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import { lookTool } from './look'
 import { editMessageTool, replyTool } from './reply'
 import type { Tool } from './tool'
 
-const tools: Tool[] = [replyTool, editMessageTool]
+const tools: Tool[] = [replyTool, editMessageTool, lookTool]
 
 export function registerTools(mcp: Server) {
   mcp.setRequestHandler(ListToolsRequestSchema, async () => ({

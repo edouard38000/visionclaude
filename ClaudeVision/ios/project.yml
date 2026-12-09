@@ -58,6 +58,7 @@ targets:
       - path: ClaudeVision/Services/FramePrep.swift
       - path: ClaudeVision/Models/OwnerCheck.swift
       - path: ClaudeVision/Models/ClaudeConfig.swift
+      - path: ClaudeVision/Models/FrameRequest.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

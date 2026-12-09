@@ -6,6 +6,7 @@ export type WireOut =
   | { type: 'reply'; id: string; text: string; audio_url?: string }
   | { type: 'status'; status: string }
   | { type: 'thinking'; text: string }
+  | { type: 'frame_request'; id: string; detail: 'normal' | 'high' } // look (ticket #6)
 
 export const clients = new Set<ServerWebSocket<unknown>>()
 

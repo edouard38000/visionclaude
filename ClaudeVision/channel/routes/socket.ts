@@ -1,10 +1,8 @@
 // The phone's WebSocket: /ws upgrade, and the messages the phone sends on it.
-import { mkdirSync, writeFileSync } from 'fs'
-import { join } from 'path'
 import type { WebSocketHandler } from 'bun'
 import { checkAuth, unauthorized } from '../auth'
 import { deliver, type Source } from '../channel'
-import { INBOX_DIR } from '../config'
+import { answerWithoutFrame, storeFrame } from '../frames'
 import { log } from '../log'
 import { clients, nextId } from '../phones'
 import { type Route, UPGRADED } from './route'
@@ -29,27 +27,28 @@ export const socketHandler: WebSocketHandler<undefined> = {
   message: (_, raw) => {
     try {
       const msg = JSON.parse(String(raw)) as {
+        type?: string // 'frame': a Frame only, often the answer to a frame_request
+        request_id?: string
+        detail?: string
         id?: string
         text?: string
         source?: string
-        image?: string // base64
+        image?: string | null // base64; null in a frame answer means the phone has no Frame
       }
       const id = msg.id ?? nextId()
       const source = (msg.source ?? 'iphone') as Source
 
-      // If image is included as base64, save to disk
-      let image: { path: string; name: string } | undefined
+      // The image becomes the newest Frame (frames.ts); it is not delivered.
+      if (msg.type === 'frame' && !msg.image && msg.request_id) answerWithoutFrame(msg.request_id)
       if (msg.image) {
-        mkdirSync(INBOX_DIR, { recursive: true })
-        const buf = Buffer.from(msg.image, 'base64')
-        const path = join(INBOX_DIR, `${Date.now()}-${source}.jpg`)
-        writeFileSync(path, buf)
-        image = { path, name: `${source}-frame.jpg` }
-        log(`📷 saved ${source} frame via WS (${(buf.length / 1024).toFixed(0)}KB)`)
+        storeFrame(Buffer.from(msg.image, 'base64'), source, {
+          detail: msg.detail === 'high' ? 'high' : 'normal',
+          requestId: msg.request_id,
+        })
       }
 
-      if (msg.text?.trim() || image) {
-        deliver(id, msg.text?.trim() ?? '', source, image)
+      if (msg.type !== 'frame' && msg.text?.trim()) {
+        deliver(id, msg.text.trim(), source)
       }
     } catch (e) {
       log(`WS parse error: ${e}`)

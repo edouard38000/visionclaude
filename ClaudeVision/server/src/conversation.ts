@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import type { MessageParam } from "./types.js";
 
@@ -7,6 +8,12 @@ const CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 interface ConversationEntry {
   messages: MessageParam[];
   lastAccess: number;
+  /** SHA-256 of every Frame already sent to Claude in this conversation. */
+  sentFrames: Set<string>;
+}
+
+function frameHash(base64: string): string {
+  return createHash("sha256").update(base64).digest("hex");
 }
 
 export class ConversationStore {
@@ -29,9 +36,33 @@ export class ConversationStore {
     const newEntry: ConversationEntry = {
       messages: [],
       lastAccess: Date.now(),
+      sentFrames: new Set(),
     };
     this.store.set(id, newEntry);
     return { id, messages: newEntry.messages };
+  }
+
+  /**
+   * No resend (spec #2, ticket #6): of the Frames (base64) the phone sent with
+   * this message, returns only those not already sent to Claude in this
+   * conversation (and no duplicates). An unchanged Frame is dropped. Call
+   * markFramesSent once Claude has answered, so a failed call can be retried.
+   */
+  newFrames(conversationId: string, images: string[] = []): string[] {
+    const sent = this.store.get(conversationId)?.sentFrames ?? new Set<string>();
+    const seen = new Set<string>();
+    return images.filter((img) => {
+      const hash = frameHash(img);
+      if (sent.has(hash) || seen.has(hash)) return false;
+      seen.add(hash);
+      return true;
+    });
+  }
+
+  /** Remembers these Frames as sent to Claude in this conversation. */
+  markFramesSent(conversationId: string, images: string[]): void {
+    const entry = this.store.get(conversationId);
+    for (const img of images) entry?.sentFrames.add(frameHash(img));
   }
 
   append(conversationId: string, ...messages: MessageParam[]): void {
