@@ -2,17 +2,16 @@ name: ClaudeVision
 options:
   bundleIdPrefix: com.claudevision
   deploymentTarget:
-    iOS: "17.0"
+    # Meta DAT needs 17.2 since 0.9.
+    iOS: "17.2"
   xcodeVersion: "26.0"
 
 packages:
   meta-wearables-dat-ios:
-    url: https://github.com/facebook/meta-wearables-dat-ios
-    # Exact pin: 0.6.0 dropped StreamSession(streamSessionConfig:deviceSelector:)
-    # (sessions come from DeviceSession.addStream) and 0.7.0 renamed StreamSession
-    # to Stream; Glasses/Adapters/Meta/MetaGlasses.swift uses both. Ticket #17
-    # moves to DAT 1.1.
-    exactVersion: "0.5.0"
+    # Meta DAT (#17): moved from github.com/facebook. Exact pin, since minor
+    # releases still rename API (DeviceSession -> Camera -> Stream since 0.9).
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: "1.1.0"
   # Mentra Live (#18): Mentra's Bluetooth SDK. Apache-2.0. Exact pin: it
   # publishes nightly dev and beta tags.
   mentra-bluetooth-sdk-ios:
@@ -90,6 +89,67 @@ targets:
         DEVELOPMENT_TEAM: ""
         SWIFT_VERSION: "5.9"
 
+  # The Glasses contract on the Meta adapter, on Meta's MockDeviceKit (#17).
+  # DAT keeps its state in the keychain, which a host-less xctest process
+  # can't open, so these tests run in an empty host app signed ad hoc (CI
+  # builds with CODE_SIGNING_ALLOWED=NO, hence the script). The real app
+  # never launches.
+  MetaTestHost:
+    type: application
+    platform: iOS
+    sources:
+      - MetaGlassesTests/Host
+    settings:
+      base:
+        INFOPLIST_FILE: MetaGlassesTests/Host/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        PRODUCT_BUNDLE_IDENTIFIER: com.claudevision.metatesthost
+        DEVELOPMENT_TEAM: ""
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+        # The keychain entitlement, in the binary as Xcode's simulator signing puts it.
+        # One executable, so the flags below reach it (not a debug dylib).
+        ENABLE_DEBUG_DYLIB: NO
+        "OTHER_LDFLAGS[sdk=iphonesimulator*]": "$(inherited) -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $(SRCROOT)/MetaGlassesTests/Host/Simulator.entitlements"
+    dependencies:
+      - package: meta-wearables-dat-ios
+        product: MWDATCore
+      - package: meta-wearables-dat-ios
+        product: MWDATCamera
+      - package: meta-wearables-dat-ios
+        product: MWDATMockDevice
+
+  MetaGlassesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MetaGlassesTests
+        excludes:
+          - Host
+      - path: ClaudeVision/Glasses/Glasses.swift
+      - path: ClaudeVision/Glasses/Look.swift
+      - path: ClaudeVision/Glasses/ReplyVoice.swift
+      - path: ClaudeVision/Services/FramePrep.swift
+      - path: ClaudeVision/Glasses/Adapters/Meta/MetaGlasses.swift
+    dependencies:
+      - target: MetaTestHost
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.claudevision.metaglassestests
+        DEVELOPMENT_TEAM: ""
+        SWIFT_VERSION: "5.9"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MetaTestHost.app/MetaTestHost"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    postBuildScripts:
+      - name: Sign the test host ad hoc
+        basedOnDependencyAnalysis: false
+        script: |
+          # Simulator only: the keychain needs a signed app, even an ad hoc one.
+          if [ "$PLATFORM_NAME" = iphonesimulator ]; then
+            codesign --force --deep --sign - --timestamp=none "$BUILT_PRODUCTS_DIR/MetaTestHost.app"
+          fi
+
 schemes:
   ClaudeVision:
     build:
@@ -101,3 +161,4 @@ schemes:
       config: Debug
       targets:
         - ClaudeVisionTests
+        - MetaGlassesTests

@@ -142,6 +142,9 @@ enum GlassesStatus: Equatable {
     case disconnected
     case connecting
     case connected
+    /// Connected but not sending, with what the wearer can do about it
+    /// (e.g. Meta glasses folded or taken off).
+    case paused(String)
     case error(String)
 
     var label: String {
@@ -149,6 +152,7 @@ enum GlassesStatus: Equatable {
         case .disconnected: return "Disconnected"
         case .connecting: return "Connecting..."
         case .connected: return "Connected"
+        case .paused(let msg): return "Paused: \(msg)"
         case .error(let msg): return "Error: \(msg)"
         }
     }
