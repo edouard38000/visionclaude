@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0B0D43D05DD7AA9061DBBC52 /* MWDATCore in Frameworks */ = {isa = PBXBuildFile; productRef = 56D471E4C1D0316E974B9E9D /* MWDATCore */; };
+		0FD47120379F5FCB5775E953 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
 		1A238EAD9D1126CF37177585 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
 		25A8B74F9507C6E8039685DE /* SessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57FAB5518FCC84C79B8DCA9A /* SessionViewModel.swift */; };
 		26DF4D6AB4300A244E2F9993 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = F89EE55D2F5EFD824C5EAAA1 /* MWDATCamera */; };
@@ -29,6 +30,7 @@
 		95E4B95F9EF6DC5CB78C8148 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1533204F4B0090BB686560D /* AudioSessionManager.swift */; };
 		98363E750004AD195EEF95DE /* VisionMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B211DB3670DC6B1096A7F0 /* VisionMode.swift */; };
 		9864E1522823865D7292FA82 /* ClaudeVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */; };
+		9A4D2F42AFA923803CFFC112 /* ClaudeConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */; };
 		A2C392605B594915241F310C /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485A5E24F72ECE1BCAB326AD /* ChatModels.swift */; };
 		AC4C0EE9143D775D31468CA8 /* OwnerVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B1EAE782C451CB0C7697476 /* OwnerVoiceSettings.swift */; };
 		C7D9F412F3607F657FC2F90A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D88A83F09D5107BD2F91B6 /* ContentView.swift */; };
@@ -59,6 +61,7 @@
 		92D88A83F09D5107BD2F91B6 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		98E55A0878E3210165D23655 /* ClaudeVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionModeTests.swift; sourceTree = "<group>"; };
+		B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConfigTests.swift; sourceTree = "<group>"; };
 		BDF4813DB1EA59FA54AD0EE2 /* ClaudeVisionTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ClaudeVisionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptView.swift; sourceTree = "<group>"; };
 		D1533204F4B0090BB686560D /* AudioSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionManager.swift; sourceTree = "<group>"; };
@@ -107,6 +110,7 @@
 		7FE32B659D8FF7CA79664C71 /* ClaudeVisionTests */ = {
 			isa = PBXGroup;
 			children = (
+				B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */,
 				DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */,
 				69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */,
 				AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */,
@@ -280,6 +284,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0FD47120379F5FCB5775E953 /* ClaudeConfig.swift in Sources */,
+				9A4D2F42AFA923803CFFC112 /* ClaudeConfigTests.swift in Sources */,
 				6012CFFEE378552524979ADD /* FramePrep.swift in Sources */,
 				F33B15A1EB1585C396234EDB /* FramePrepTests.swift in Sources */,
 				E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */,

@@ -30,6 +30,20 @@ struct ClaudeConfig: Codable {
         return comps.url!
     }
 
+    /// A server file path (e.g. a Reply's "/files/<name>") as a full URL with the
+    /// channel token as ?token=, since /files/ refuses requests without it and
+    /// audio players load a plain URL (no custom headers).
+    func fileURL(_ path: String) -> URL? {
+        guard var comps = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return nil }
+        comps.path = path
+        if !channelToken.isEmpty {
+            comps.queryItems = [URLQueryItem(name: "token", value: channelToken)]
+            // The server reads "+" in a query as a space.
+            comps.percentEncodedQuery = comps.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        return comps.url
+    }
+
     var chatURL: URL { baseURL.appendingPathComponent("chat") }
     var healthURL: URL { baseURL.appendingPathComponent("health") }
     var toolsURL: URL { baseURL.appendingPathComponent("tools") }

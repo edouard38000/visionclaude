@@ -1,6 +1,6 @@
 // The HTTP routes, tried in order: the first that answers wins. The order is
-// part of the behaviour (e.g. /files/ is served before the token check, and
-// the token check runs before the CORS preflight), so keep it when adding one.
+// part of the behaviour (e.g. the token check runs before /upload, /message,
+// /files/ and the CORS preflight), so keep it when adding one.
 import type { Server } from 'bun'
 import { checkAuth, unauthorized } from '../auth'
 import { activityRoute } from './activity'
@@ -16,7 +16,7 @@ import { ttsConfigRoute } from './tts-config'
 
 export { socketHandler } from './socket'
 
-/** Token check for /upload, /message and anything under /files/ not already served. */
+/** Token check for /upload, /message and /files/ (bearer header or ?token=). */
 const authGuard: Route = (req, url) =>
   ['/upload', '/message', '/files/'].some(p => url.pathname.startsWith(p)) && !checkAuth(req)
     ? unauthorized()
@@ -27,8 +27,8 @@ const routes: Route[] = [
   healthRoute,
   localIpRoute,
   tokenRoute,
-  filesRoute,
   authGuard,
+  filesRoute,
   uploadRoute,
   messageRoute,
   activityRoute,

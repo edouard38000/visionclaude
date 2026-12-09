@@ -1,5 +1,5 @@
 // /files/<name>: files from the outbox (Reply voice audio, attachments).
-// Note: served before the token check (spec #2 moves it behind the token).
+// Behind the token check (authGuard in routes/index.ts runs first).
 import { readFileSync } from 'fs'
 import { extname, join } from 'path'
 import { OUTBOX_DIR } from '../config'

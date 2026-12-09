@@ -117,12 +117,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
             case "reply":
                 let replyText = json["text"] as? String ?? ""
                 let audioUrl = json["audio_url"] as? String
-                let fullAudioUrl: String?
-                if let audioPath = audioUrl {
-                    fullAudioUrl = "http://\(self.config.gatewayHost):\(self.config.gatewayPort)\(audioPath)"
-                } else {
-                    fullAudioUrl = nil
-                }
+                let fullAudioUrl = audioUrl.flatMap { self.config.fileURL($0)?.absoluteString }
                 print("[Bridge] Reply: \(replyText.prefix(80))...")
                 self.onReply?(replyText, fullAudioUrl)
 

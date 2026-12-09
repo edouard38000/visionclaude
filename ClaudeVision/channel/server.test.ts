@@ -326,6 +326,29 @@ test('files serves outbox files with their content type', async () => {
   expect(other.headers.get('content-type')).toBe('application/octet-stream')
 })
 
+test('files refuses without the token and serves with it', async () => {
+  mkdirSync(join(stateDir, 'outbox'), { recursive: true })
+  writeFileSync(join(stateDir, 'outbox', 'secret.mp3'), 'ID3private')
+
+  const bare = await fetch(base('/files/secret.mp3'))
+  expect(bare.status).toBe(401)
+  expect(await bare.text()).not.toContain('ID3private')
+  expect((await fetch(base('/files/secret.mp3?token=wrong'))).status).toBe(401)
+  expect((await fetch(base('/files/missing.mp3'))).status).toBe(401) // no 404 oracle either
+  expect(
+    (await fetch(base('/files/secret.mp3'), { headers: { authorization: 'Bearer wrong' } })).status,
+  ).toBe(401)
+
+  const header = await fetch(base('/files/secret.mp3'), { headers: auth })
+  expect(header.status).toBe(200)
+  expect(await header.text()).toBe('ID3private')
+
+  // The app's audio player loads a plain URL, so the token also works as ?token=.
+  const query = await fetch(base(`/files/secret.mp3?token=${TOKEN}`))
+  expect(query.status).toBe(200)
+  expect(await query.text()).toBe('ID3private')
+})
+
 test('files answers 404 for a missing file and 400 for a path escape', async () => {
   expect((await fetch(base('/files/missing.mp3'), { headers: auth })).status).toBe(404)
   expect((await fetch(base('/files/..%2Fsecret'), { headers: auth })).status).toBe(400)
@@ -382,6 +405,14 @@ test('CORS preflight is answered', async () => {
   expect(res.headers.get('access-control-allow-origin')).toBe('*')
   expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, OPTIONS')
   expect(res.headers.get('access-control-allow-headers')).toBe('content-type')
+})
+
+test('CORS preflight on a token route still needs the token', async () => {
+  // The token check runs before the preflight, so a guarded path answers 401.
+  for (const path of ['/upload', '/message', '/files/sample.mp3']) {
+    expect((await fetch(base(path), { method: 'OPTIONS' })).status).toBe(401)
+  }
+  expect((await fetch(base('/upload'), { method: 'OPTIONS', headers: auth })).status).toBe(200)
 })
 
 test('root serves the status page; unknown paths are 404', async () => {
