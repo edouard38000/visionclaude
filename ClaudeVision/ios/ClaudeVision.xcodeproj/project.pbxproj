@@ -30,6 +30,7 @@
 		29D7A33AFF39AA551D660D78 /* FrameRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE080C05028993A884986DC0 /* FrameRequestTests.swift */; };
 		2B16B14BDA0A1CF77B512438 /* VisionModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */; };
 		310B4A0C9D24A3919B4D2259 /* MetaTestHostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F997EA5BB78ABDEA7F7EB284 /* MetaTestHostApp.swift */; };
+		3573646C5FE9F414006CAA4A /* MentraTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA72BDD0E68FE98A48AF0F /* MentraTransport.swift */; };
 		3CDAD19834526E14E3538B19 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = 72A17CDD492670E62428CAAA /* MWDATCamera */; };
 		3FDF7F0AAA360B8773806769 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6CC34BA60D99796648D08667 /* Preview Assets.xcassets */; };
 		43D0AFF66567533528E408FB /* HaloGlassesContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF2B40B1D4061A3BFD7F0E1 /* HaloGlassesContractTests.swift */; };
@@ -39,6 +40,7 @@
 		549EE9746B13D0F4FCDBD811 /* GlassesContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD3B5C224A4E844E1EA364E /* GlassesContractTests.swift */; };
 		55696B8B46B212C7BCF6F20F /* HaloTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF4155F186590341C6390DF /* HaloTransport.swift */; };
 		594B7DF8783F3274EA0FAFF5 /* BrainRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9641F8C8B8AF89C80F928992 /* BrainRouter.swift */; };
+		5C6AF71FEC8152F4E25DE367 /* MentraTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA72BDD0E68FE98A48AF0F /* MentraTransport.swift */; };
 		5DD7DB7F44807CDA1FEB3239 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7986E7BD4881FA7A76F7FBD9 /* Look.swift */; };
 		5EDB67BE47CF5921477551EE /* OwnerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */; };
 		6012CFFEE378552524979ADD /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
@@ -46,8 +48,10 @@
 		6405C8BC1770E52F7FF48717 /* SpeechManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */; };
 		6671E804C18347B3E37B8A0A /* HaloLuaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7B2B1784078DCCF1354B97 /* HaloLuaApp.swift */; };
 		6C9F9FC3FFE649B1142D8CD7 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7986E7BD4881FA7A76F7FBD9 /* Look.swift */; };
+		6CEC696920A61E55A045540B /* MentraLiveGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22B8FC489F53F81A066519E5 /* MentraLiveGlasses.swift */; };
 		6D99B0CA16CF415085C844E1 /* HaloGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440A2A771710C89138F6CFB4 /* HaloGlasses.swift */; };
 		724F434A533F1D7D63507D0A /* ClaudeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F3069E25AC77AD72DFEB548 /* ClaudeBridge.swift */; };
+		7808AFB86F82DEDCB9022866 /* MentraSDKTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2291084A6BAFE394230D0B55 /* MentraSDKTransport.swift */; };
 		7AD7223982FDA5C064BC48F1 /* ReplyVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */; };
 		7DB7A1AABCB903ED450EE33C /* FrameRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05436DD491AEC88766D7A6B /* FrameRequest.swift */; };
 		7EEA7DA5FB12437FAD603D98 /* MetaGlassesContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0117791BC81494D0DD657F /* MetaGlassesContractTests.swift */; };
@@ -59,6 +63,7 @@
 		8F318FD1103EFBC5CB35D63A /* HaloLuaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7B2B1784078DCCF1354B97 /* HaloLuaApp.swift */; };
 		93FFEB466EE30C76CB38732E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5F8AA23E7B6922ACB9BDD28E /* Assets.xcassets */; };
 		95E4B95F9EF6DC5CB78C8148 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1533204F4B0090BB686560D /* AudioSessionManager.swift */; };
+		961921338A3A8F7720679A51 /* MentraLiveGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22B8FC489F53F81A066519E5 /* MentraLiveGlasses.swift */; };
 		98363E750004AD195EEF95DE /* VisionMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B211DB3670DC6B1096A7F0 /* VisionMode.swift */; };
 		9864E1522823865D7292FA82 /* ClaudeVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */; };
 		9A4D2F42AFA923803CFFC112 /* ClaudeConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */; };
@@ -70,9 +75,11 @@
 		BA3C1E21165A0558DE62D160 /* UtteranceAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */; };
 		C2F766CAF4636948FCAF5736 /* SpeechToText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */; };
 		C7D9F412F3607F657FC2F90A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D88A83F09D5107BD2F91B6 /* ContentView.swift */; };
+		CF6B24E7A88EAE1CE1EF9726 /* MentraBluetoothSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 1CE4B7DC07307E2F12235135 /* MentraBluetoothSDK */; };
 		D25EB9812E15B0B2D21F8FAB /* StreamedVoicePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501F723033A42FF7F76B6515 /* StreamedVoicePlayer.swift */; };
 		DA480787087980BC1628D6C1 /* look.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CCC90812F83B3BB9104D5B59 /* look.jpg */; };
 		DBA4FF1705E2A08D635CD33B /* ReplyVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */; };
+		DC601DD77A2417D9E6D37901 /* MentraLiveGlassesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88460BF1E7100942C348A894 /* MentraLiveGlassesTests.swift */; };
 		E33DA2D0D8045376EE5BD931 /* GlassesRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359CF44FB519049B6554F2CA /* GlassesRegistry.swift */; };
 		E5D27C0503E1D4EA71E161B2 /* SimulatedGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */; };
 		E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */; };
@@ -107,6 +114,8 @@
 		0A7B30F24EFC247E539A333F /* HaloProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaloProtocolTests.swift; sourceTree = "<group>"; };
 		1BEA63521F1ADE17331A33FB /* utterance.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = utterance.wav; sourceTree = "<group>"; };
 		20EB52B9291E6350B23F0344 /* FramePrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePrep.swift; sourceTree = "<group>"; };
+		2291084A6BAFE394230D0B55 /* MentraSDKTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentraSDKTransport.swift; sourceTree = "<group>"; };
+		22B8FC489F53F81A066519E5 /* MentraLiveGlasses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentraLiveGlasses.swift; sourceTree = "<group>"; };
 		27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UtteranceAudio.swift; sourceTree = "<group>"; };
 		2B7B2B1784078DCCF1354B97 /* HaloLuaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaloLuaApp.swift; sourceTree = "<group>"; };
 		2FF4155F186590341C6390DF /* HaloTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaloTransport.swift; sourceTree = "<group>"; };
@@ -130,11 +139,13 @@
 		7986E7BD4881FA7A76F7FBD9 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
 		7D9801612EC508059BF6F544 /* HaloProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaloProtocol.swift; sourceTree = "<group>"; };
 		8206037DFED6213BCCDF3719 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		88460BF1E7100942C348A894 /* MentraLiveGlassesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentraLiveGlassesTests.swift; sourceTree = "<group>"; };
 		92D88A83F09D5107BD2F91B6 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechToText.swift; sourceTree = "<group>"; };
 		9641F8C8B8AF89C80F928992 /* BrainRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrainRouter.swift; sourceTree = "<group>"; };
 		98E55A0878E3210165D23655 /* ClaudeVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9A45B37ED3EF76AFA31E2F42 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A2AA72BDD0E68FE98A48AF0F /* MentraTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentraTransport.swift; sourceTree = "<group>"; };
 		AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatedGlasses.swift; sourceTree = "<group>"; };
 		AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionModeTests.swift; sourceTree = "<group>"; };
 		B05436DD491AEC88766D7A6B /* FrameRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRequest.swift; sourceTree = "<group>"; };
@@ -178,6 +189,7 @@
 				26DF4D6AB4300A244E2F9993 /* MWDATCamera in Frameworks */,
 				E879366ACD1ABFC67F520778 /* FluidAudio in Frameworks */,
 				01C1AB77CE2A82666CF91FBD /* AudioStreaming in Frameworks */,
+				CF6B24E7A88EAE1CE1EF9726 /* MentraBluetoothSDK in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -258,6 +270,7 @@
 				DDD3B5C224A4E844E1EA364E /* GlassesContractTests.swift */,
 				6AF2B40B1D4061A3BFD7F0E1 /* HaloGlassesContractTests.swift */,
 				0A7B30F24EFC247E539A333F /* HaloProtocolTests.swift */,
+				88460BF1E7100942C348A894 /* MentraLiveGlassesTests.swift */,
 				69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */,
 				AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */,
 			);
@@ -318,11 +331,22 @@
 			isa = PBXGroup;
 			children = (
 				A9010834D2D3D4D5DA21A299 /* Halo */,
+				B8D2B74254BEA799284C148A /* Mentra */,
 				1BF9DE2E8982258A5BA6E6D9 /* Meta */,
 				1AA35FF8C093CA391F0975A4 /* Phone */,
 				6C846397DCBE42CFC96765A2 /* Simulated */,
 			);
 			path = Adapters;
+			sourceTree = "<group>";
+		};
+		B8D2B74254BEA799284C148A /* Mentra */ = {
+			isa = PBXGroup;
+			children = (
+				22B8FC489F53F81A066519E5 /* MentraLiveGlasses.swift */,
+				2291084A6BAFE394230D0B55 /* MentraSDKTransport.swift */,
+				A2AA72BDD0E68FE98A48AF0F /* MentraTransport.swift */,
+			);
+			path = Mentra;
 			sourceTree = "<group>";
 		};
 		BCA54CF6CF615CFD7E8C7D4D /* Services */ = {
@@ -405,6 +429,7 @@
 				F89EE55D2F5EFD824C5EAAA1 /* MWDATCamera */,
 				E2E77D1A0BC8CF34A94493CF /* FluidAudio */,
 				DE5AA143D6CED997A436D5E5 /* AudioStreaming */,
+				1CE4B7DC07307E2F12235135 /* MentraBluetoothSDK */,
 			);
 			productName = ClaudeVision;
 			productReference = 98E55A0878E3210165D23655 /* ClaudeVision.app */;
@@ -504,6 +529,7 @@
 			packageReferences = (
 				0C83CB0E1E7DBCF499732F84 /* XCRemoteSwiftPackageReference "AudioStreaming" */,
 				5B0ACAC781EC29449FD195C0 /* XCRemoteSwiftPackageReference "FluidAudio" */,
+				47FB5F17D7405179A0C95602 /* XCRemoteSwiftPackageReference "mentra-bluetooth-sdk-ios" */,
 				F647C0CBA1752890C6A632C4 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -594,6 +620,9 @@
 				ECD8F70B34D99A2C4FB871FD /* HaloProtocolTests.swift in Sources */,
 				0C4D72299C6EE82D93DC1A6E /* HaloTransport.swift in Sources */,
 				B3BC2EEA3331A6A01F58BDAB /* Look.swift in Sources */,
+				6CEC696920A61E55A045540B /* MentraLiveGlasses.swift in Sources */,
+				DC601DD77A2417D9E6D37901 /* MentraLiveGlassesTests.swift in Sources */,
+				3573646C5FE9F414006CAA4A /* MentraTransport.swift in Sources */,
 				E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */,
 				FF31E92BD120BD538CFF9683 /* OwnerCheckTests.swift in Sources */,
 				7AD7223982FDA5C064BC48F1 /* ReplyVoice.swift in Sources */,
@@ -625,6 +654,9 @@
 				27D76C2FA307FA5F97F3095E /* HaloProtocol.swift in Sources */,
 				55696B8B46B212C7BCF6F20F /* HaloTransport.swift in Sources */,
 				5DD7DB7F44807CDA1FEB3239 /* Look.swift in Sources */,
+				961921338A3A8F7720679A51 /* MentraLiveGlasses.swift in Sources */,
+				7808AFB86F82DEDCB9022866 /* MentraSDKTransport.swift in Sources */,
+				5C6AF71FEC8152F4E25DE367 /* MentraTransport.swift in Sources */,
 				F9A248BB80F4F79CC021FEE6 /* MetaGlasses+App.swift in Sources */,
 				095DBFECD41623ADEAC42EA0 /* MetaGlasses.swift in Sources */,
 				22C4464FD8DF9324818DD0CE /* MetaGlassesSettings.swift in Sources */,
@@ -1016,6 +1048,14 @@
 				version = 1.4.6;
 			};
 		};
+		47FB5F17D7405179A0C95602 /* XCRemoteSwiftPackageReference "mentra-bluetooth-sdk-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios";
+			requirement = {
+				kind = exactVersion;
+				version = "3.5.0-beta.1819";
+			};
+		};
 		5B0ACAC781EC29449FD195C0 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/FluidInference/FluidAudio";
@@ -1035,6 +1075,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		1CE4B7DC07307E2F12235135 /* MentraBluetoothSDK */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 47FB5F17D7405179A0C95602 /* XCRemoteSwiftPackageReference "mentra-bluetooth-sdk-ios" */;
+			productName = MentraBluetoothSDK;
+		};
 		23A215FA6593E2E1E23D42EE /* MWDATCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F647C0CBA1752890C6A632C4 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */;
