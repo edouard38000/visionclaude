@@ -13,6 +13,7 @@ import { sendSmsRoute } from './sms'
 import { socketRoute } from './socket'
 import { tokenRoute } from './token'
 import { ttsConfigRoute } from './tts-config'
+import { voiceRoute } from './voice'
 
 export { socketHandler } from './socket'
 
@@ -31,6 +32,7 @@ const routes: Route[] = [
   authGuard,
   uploadRoute,
   messageRoute,
+  voiceRoute,
   activityRoute,
   sendSmsRoute,
   corsRoute,

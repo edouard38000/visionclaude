@@ -127,14 +127,14 @@ class SessionViewModel: ObservableObject {
                 self.isProcessing = false
 
                 if let audioUrl, let url = URL(string: audioUrl) {
-                    // Play TTS audio from channel server
+                    // The Reply voice, streamed from the channel server as it is made
                     self.state = .speaking
-                    self.speechManager.playRemoteAudio(url: url) { [weak self] in
-                        Task { @MainActor in
-                            guard let self, self.isConnected, self.state == .speaking else { return }
-                            self.startListening()
-                        }
+                    var headers: [String: String] = [:]
+                    if !self.config.channelToken.isEmpty {
+                        headers["Authorization"] = "Bearer \(self.config.channelToken)"
                     }
+                    self.speechManager.playStreamedVoice(url: url, headers: headers, fallbackText: text)
+                    self.observeSpeechCompletion()
                 } else {
                     // Fallback to local TTS
                     self.state = .speaking

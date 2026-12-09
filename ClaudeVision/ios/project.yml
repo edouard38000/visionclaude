@@ -16,6 +16,10 @@ packages:
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
     exactVersion: "0.18.6"
+  # Streamed Reply voice (#7): plays the audio while it is still arriving. MIT.
+  AudioStreaming:
+    url: https://github.com/dimitris-c/AudioStreaming
+    exactVersion: "1.4.6"
 
 targets:
   ClaudeVision:
@@ -29,6 +33,7 @@ targets:
       - package: meta-wearables-dat-ios
         product: MWDATCamera
       - package: FluidAudio
+      - package: AudioStreaming
     settings:
       base:
         INFOPLIST_FILE: ClaudeVision/Info.plist

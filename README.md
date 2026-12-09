@@ -125,7 +125,7 @@ Point your camera at something and say *"What am I looking at?"* — Claude desc
 
 ### Voice
 - **STT**: Apple Speech Recognition (on-device, privacy-first)
-- **TTS**: ElevenLabs Flash v2.5 with 10 selectable voices, or Apple TTS fallback
+- **TTS**: ElevenLabs Eleven v4 Turbo (then Flash v2.5), streamed so the Reply voice starts while the rest is still arriving, or Apple TTS fallback
 - Tap-to-interrupt: stop Claude mid-sentence
 - Bluetooth mic routing for hands-free glasses operation
 - Configurable from the web dashboard or iOS app settings
@@ -258,7 +258,13 @@ Configure via the web dashboard (http://localhost:18790) or iOS app Settings.
 | Antoni | Well-rounded | Male |
 | Elli | Young & emotional | Female |
 
-Uses `eleven_flash_v2_5` model for lowest latency.
+In channel mode the server streams the Reply voice from ElevenLabs' stream endpoint and the phone plays it as it arrives. Set these in `~/.claude/channels/visionclaude/.env`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `ELEVENLABS_VOICE_ID` | Charlotte (`XB0fDUnXU5powFXDhCwa`) | The Reply voice |
+| `ELEVENLABS_MODEL` | `eleven_v4_turbo` | First model tried |
+| `ELEVENLABS_FALLBACK_MODEL` | `eleven_flash_v2_5` | Tried when the first fails; if both fail the phone uses its own voice |
 
 ---
 
