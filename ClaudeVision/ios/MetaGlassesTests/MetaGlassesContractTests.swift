@@ -214,6 +214,7 @@ private final class FakePhone: PhoneVoice {
 
     func playStreamedVoice(url: URL, headers: [String: String], fallbackText: String) { streamedURL = url }
     func speak(_ text: String) { spoken.append(text) }
+    func speakInOwnVoice(_ text: String) { spoken.append(text) }
     func playOnGlasses(fallbackText: String, _ play: @escaping @MainActor () async throws -> Void) {
         glassesPlayback = Task { @MainActor in try? await play() }
     }

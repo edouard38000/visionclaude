@@ -268,6 +268,8 @@ final class FakePhone: PhoneVoice {
     }
 
     func speak(_ text: String) { spoken.append(text) }
+    var spokenInOwnVoice: [String] = []
+    func speakInOwnVoice(_ text: String) { spokenInOwnVoice.append(text) }
 
     func playOnGlasses(fallbackText: String, _ play: @escaping @MainActor () async throws -> Void) {
         glassesFallbackText = fallbackText

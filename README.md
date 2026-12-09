@@ -363,6 +363,57 @@ Restart the gateway after changes: `lsof -ti:18790 | xargs kill -9 && npm start`
 
 ---
 
+## Offline
+
+The glasses keep answering with no internet: a [local model on the computer](#local-model-on-the-computer-ollama) answers, the phone turns your words into text on its own chip, and the Reply voice is the phone's own voice. The phone reaches the computer over a Wi-Fi that has no internet, or with the computer joined to the phone's hotspot, by its IP address.
+
+Claude Code and the cloud Brains (OpenAI, Gemini, the Codex and Gemini CLIs) need the internet, so offline answers come from the gateway with Ollama (or LM Studio). [Tailscale](#use-it-away-from-home-tailscale) doesn't help here either: it needs its own servers to connect.
+
+**What the app does by itself.** It checks for internet when the network changes and every 30 seconds (it opens Apple's connectivity page, `https://www.apple.com/library/test/success.html`). With no internet:
+
+- speech-to-text is required to run on the phone (`requiresOnDeviceRecognition`), so nothing waits on Apple's servers;
+- the Reply voice is the phone's own voice at once, instead of waiting for ElevenLabs. Online, it stays the ElevenLabs voice, with the phone's voice as before when ElevenLabs can't be reached.
+
+When the internet comes back, both switch back on their own.
+
+### Before you go offline (while still online)
+
+Do these once, with internet:
+
+1. **Pull the local model.** Run the Ollama step on the computer (`./setup.sh --ollama-only` on a Mac, `.\setup.ps1 -OllamaOnly` on Windows; see [Local model on the computer](#local-model-on-the-computer-ollama)). It downloads the model and adds `ollama` to `BRAIN_CHOICES`.
+2. **Turn on on-device speech on the iPhone.** Settings → General → Keyboard → **Enable Dictation** on, with English (US) among your keyboards. iOS then downloads the speech model for that language. On-device recognition needs an iPhone XS or newer; without it the app can't hear you offline and says *Speech recognition unavailable*.
+3. **Install the app and pair the glasses.** Pair while online: whether Meta glasses need Meta's servers to connect is not checked yet (at first pairing, for example), so pair them with internet once.
+4. **Check the Brain.** Start the gateway (below) and pick **ollama** in the app's Settings → Brain, or keep your usual Brain and leave Ollama in the fallback order: when the usual Brain can't be reached, Ollama answers.
+
+### Step by step: Mac
+
+1. Start Ollama (the menu bar app, or `ollama serve` in a terminal).
+2. Start the gateway: `cd ClaudeVision/server && npm start`. It listens on port `18790` on every network.
+3. Join the network the phone uses:
+   - **A Wi-Fi with no internet** (a travel router, or your home Wi-Fi with its internet down): join it on the Mac and on the iPhone.
+   - **The phone's hotspot:** on the iPhone, Settings → Personal Hotspot → **Allow Others to Join** (and **Maximize Compatibility** if the Mac doesn't see it). On the Mac, pick the iPhone in the Wi-Fi menu.
+4. Find the Mac's IP: `ipconfig getifaddr en0` (on the phone's hotspot it is usually `172.20.10.2`). `.local` names are unreliable on a hotspot, so use the IP.
+5. In the iOS app → Settings, set **Address** to that IP and **Port** to `18790`, then **Connect**.
+6. If macOS asks whether `node` may accept incoming connections, allow it. If the iPhone asks whether VisionClaude may find devices on your local network, allow it.
+
+### Step by step: Windows
+
+1. Start Ollama (it runs in the system tray after install; or `ollama serve` in PowerShell).
+2. Start the gateway: `cd ClaudeVision\server; npm start` (or the `start.ps1` that `setup.ps1` wrote). It listens on port `18790`.
+3. Join the network the phone uses:
+   - **A Wi-Fi with no internet:** join it on the PC and on the iPhone.
+   - **The phone's hotspot:** on the iPhone, Settings → Personal Hotspot → **Allow Others to Join**, and turn on **Maximize Compatibility** (many PCs only see the 2.4 GHz hotspot). On the PC, pick the iPhone from the Wi-Fi list.
+4. **Mark that network Private.** Windows often makes a Wi-Fi with no internet *Public*, and the firewall then blocks the phone. Settings → Network & internet → Wi-Fi → (the network) → **Private network**.
+5. Find the PC's IP: `ipconfig`, the **IPv4 Address** under *Wireless LAN adapter Wi-Fi* (on the phone's hotspot it is usually `172.20.10.2`). Windows doesn't answer `.local` names, so use the IP.
+6. In the iOS app → Settings, set **Address** to that IP and **Port** to `18790`, then **Connect**.
+7. If Windows Firewall asks whether Node.js may use the network, allow it on private networks.
+
+### Notes on the hotspot
+
+- iOS turns Personal Hotspot off in airplane mode, and it needs **Mobile Data** switched on to start. For a test with no internet at all, a Wi-Fi with no internet is simpler; on the hotspot, the phone is offline only where it has no signal.
+- The phone's hotspot gives the computer an address in `172.20.10.0/28`. It can change when the computer rejoins: check it again with step 4 if the app stops connecting.
+- With the hotspot on and a signal, the computer may use the phone's mobile data. The glasses don't need it: the phone, the computer and Ollama talk over the hotspot only.
+
 ## Supported glasses
 
 VisionClaude talks to every camera through one glasses interface (camera, mic, speaker), with one adapter per brand. Pick yours in Settings → **Glasses**; the app remembers the choice. Glasses with no speaker play Claude's voice on the phone.
