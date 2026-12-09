@@ -11,6 +11,7 @@ import { join } from "path";
 import type { Subprocess } from "bun";
 
 const MODEL = "stub-model-1";
+const GATEWAY_ENTRY = join(import.meta.dir, "..", "src", "index.ts");
 const FRAME_A = Buffer.from("frame A bytes").toString("base64");
 const FRAME_B = Buffer.from("frame B bytes").toString("base64");
 
@@ -26,6 +27,8 @@ let stub: ReturnType<typeof Bun.serve>;
 let gateway: Subprocess;
 let tempDir: string;
 let base: string;
+/** The environment the gateway runs with (no real keys, temp HOME). */
+let gatewayEnv: Record<string, string>;
 
 function textMessage(text: string): Json {
   return {
@@ -121,7 +124,8 @@ beforeAll(async () => {
     ANTHROPIC_BASE_URL: `http://127.0.0.1:${stub.port}`,
   });
 
-  gateway = Bun.spawn([process.execPath, join(import.meta.dir, "..", "src", "index.ts")], {
+  gatewayEnv = env;
+  gateway = Bun.spawn([process.execPath, GATEWAY_ENTRY], {
     cwd: tempDir,
     env,
     stdout: "ignore",
@@ -321,4 +325,20 @@ test("/chat with neither text nor Frames is refused", async () => {
   expect(status).toBe(400);
   expect(body.error).toBe("Must provide text or images");
   expect(requests).toHaveLength(0);
+});
+
+test("BRAIN picks the Brain; an unknown one stops the gateway at startup", async () => {
+  const proc = Bun.spawn([process.execPath, GATEWAY_ENTRY], {
+    cwd: tempDir,
+    env: { ...gatewayEnv, PORT: String(freePort()), BRAIN: "no-such-brain" },
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const killer = setTimeout(() => proc.kill(), 15_000);
+  const code = await proc.exited;
+  clearTimeout(killer);
+  expect(code).toBe(1);
+  const stderr = await new Response(proc.stderr).text();
+  expect(stderr).toContain('Unknown BRAIN "no-such-brain"');
+  expect(stderr).toContain("Known Brains: anthropic");
 });

@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
-import type { MessageParam } from "./types.js";
+import type { Turn } from "./brain.js";
 
 const CONVERSATION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
 interface ConversationEntry {
-  messages: MessageParam[];
+  turns: Turn[];
   lastAccess: number;
-  /** SHA-256 of every Frame already sent to Claude in this conversation. */
+  /** SHA-256 of every Frame already sent to the Brain in this conversation. */
   sentFrames: Set<string>;
 }
 
@@ -24,29 +24,29 @@ export class ConversationStore {
     this.cleanupTimer = setInterval(() => this.cleanup(), CLEANUP_INTERVAL_MS);
   }
 
-  getOrCreate(conversationId?: string): { id: string; messages: MessageParam[] } {
+  getOrCreate(conversationId?: string): { id: string; turns: Turn[] } {
     const id = conversationId || uuidv4();
     const entry = this.store.get(id);
 
     if (entry) {
       entry.lastAccess = Date.now();
-      return { id, messages: entry.messages };
+      return { id, turns: entry.turns };
     }
 
     const newEntry: ConversationEntry = {
-      messages: [],
+      turns: [],
       lastAccess: Date.now(),
       sentFrames: new Set(),
     };
     this.store.set(id, newEntry);
-    return { id, messages: newEntry.messages };
+    return { id, turns: newEntry.turns };
   }
 
   /**
    * No resend (spec #2, ticket #6): of the Frames (base64) the phone sent with
-   * this message, returns only those not already sent to Claude in this
+   * this message, returns only those not already sent to the Brain in this
    * conversation (and no duplicates). An unchanged Frame is dropped. Call
-   * markFramesSent once Claude has answered, so a failed call can be retried.
+   * markFramesSent once the Brain has answered, so a failed call can be retried.
    */
   newFrames(conversationId: string, images: string[] = []): string[] {
     const sent = this.store.get(conversationId)?.sentFrames ?? new Set<string>();
@@ -59,16 +59,16 @@ export class ConversationStore {
     });
   }
 
-  /** Remembers these Frames as sent to Claude in this conversation. */
+  /** Remembers these Frames as sent to the Brain in this conversation. */
   markFramesSent(conversationId: string, images: string[]): void {
     const entry = this.store.get(conversationId);
     for (const img of images) entry?.sentFrames.add(frameHash(img));
   }
 
-  append(conversationId: string, ...messages: MessageParam[]): void {
+  append(conversationId: string, ...turns: Turn[]): void {
     const entry = this.store.get(conversationId);
     if (entry) {
-      entry.messages.push(...messages);
+      entry.turns.push(...turns);
       entry.lastAccess = Date.now();
     }
   }
