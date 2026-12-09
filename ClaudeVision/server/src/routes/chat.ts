@@ -23,7 +23,7 @@ export function createChatRouter(
       const { id, messages } = conversations.getOrCreate(body.conversation_id);
       // A Frame already sent in this conversation is not sent again.
       const images = conversations.newFrames(id, body.images);
-      const text = body.text || (images.length ? "" : "(the same view as before)");
+      const text = body.text || (images.length ? "" : "(no new Frame)");
 
       // Queue the API call to prevent concurrent races
       const chatFn = () => claudeClient.chat(messages, text, images);
@@ -51,6 +51,7 @@ export function createChatRouter(
         { role: "user", content: userContent },
         { role: "assistant", content: responseText }
       );
+      conversations.markFramesSent(id, images);
 
       const response: ChatResponse = {
         text: responseText,

@@ -12,6 +12,10 @@ interface ConversationEntry {
   sentFrames: Set<string>;
 }
 
+function frameHash(base64: string): string {
+  return createHash("sha256").update(base64).digest("hex");
+}
+
 export class ConversationStore {
   private store = new Map<string, ConversationEntry>();
   private cleanupTimer: ReturnType<typeof setInterval>;
@@ -41,19 +45,24 @@ export class ConversationStore {
   /**
    * No resend (spec #2, ticket #6): of the Frames (base64) the phone sent with
    * this message, returns only those not already sent to Claude in this
-   * conversation, and remembers them as sent. An unchanged Frame is dropped.
+   * conversation (and no duplicates). An unchanged Frame is dropped. Call
+   * markFramesSent once Claude has answered, so a failed call can be retried.
    */
   newFrames(conversationId: string, images: string[] = []): string[] {
+    const sent = this.store.get(conversationId)?.sentFrames ?? new Set<string>();
+    const seen = new Set<string>();
+    return images.filter((img) => {
+      const hash = frameHash(img);
+      if (sent.has(hash) || seen.has(hash)) return false;
+      seen.add(hash);
+      return true;
+    });
+  }
+
+  /** Remembers these Frames as sent to Claude in this conversation. */
+  markFramesSent(conversationId: string, images: string[]): void {
     const entry = this.store.get(conversationId);
-    if (!entry) return images;
-    const fresh: string[] = [];
-    for (const img of images) {
-      const hash = createHash("sha256").update(img).digest("hex");
-      if (entry.sentFrames.has(hash)) continue;
-      entry.sentFrames.add(hash);
-      fresh.push(img);
-    }
-    return fresh;
+    for (const img of images) entry?.sentFrames.add(frameHash(img));
   }
 
   append(conversationId: string, ...messages: MessageParam[]): void {

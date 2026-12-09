@@ -473,13 +473,13 @@ class SessionViewModel: ObservableObject {
 
     /// A normal request gets the newest prepped Frame; a high-detail one gets
     /// the newest full image, sized to the high-detail long edge. No Frame
-    /// yet: no answer, and the server falls back to the newest it has.
+    /// yet: a no-Frame answer, and the server falls back to the newest it has.
     private func answerFrameRequest(_ request: FrameRequest) {
         let source = activeFrameSource == .rayBan ? "rayban" : "iphone"
         let latest: Data? = activeFrameSource == .rayBan ? rayBanManager.latestFrame : cameraManager.latestFrame
         let full: UIImage? = activeFrameSource == .rayBan ? rayBanManager.latestImage : cameraManager.latestImage
         guard request.detail == .high, let full else {
-            if let latest { bridge.sendFrame(request, image: latest, source: source) }
+            bridge.sendFrame(request, image: latest, source: source, sent: .normal)
             return
         }
         let longEdge = request.longEdge(normal: config.frameLongEdge ?? FramePrep.placeholderLongEdge)
@@ -487,8 +487,12 @@ class SessionViewModel: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             let data = FramePrep.jpeg(from: full, longEdge: longEdge, jpegQuality: quality)
             await MainActor.run {
-                guard let self, let image = data ?? latest else { return }
-                self.bridge.sendFrame(request, image: image, source: source)
+                guard let self else { return }
+                if let data {
+                    self.bridge.sendFrame(request, image: data, source: source, sent: .high)
+                } else {
+                    self.bridge.sendFrame(request, image: latest, source: source, sent: .normal)
+                }
             }
         }
     }

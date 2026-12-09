@@ -43,7 +43,7 @@ export const lookTool: Tool = {
     if (wasSeen(frame)) {
       log(`👁 look: no new Frame (${frame.source}, ${age(frame)})`)
       return text(
-        `No new Frame since you last saw one: the newest Frame (${frame.source}, taken ${age(frame)}) is the one you already saw. Answer from it, or ask the wearer to move the camera.`,
+        `No new Frame since you last saw one: the newest Frame (${frame.source}, taken ${age(frame)}) is the one you already saw. Answer from it, or ask the wearer to move the camera. If it is no longer in your context, Read ${frame.path}.`,
       )
     }
     markSeen(frame)

@@ -37,4 +37,18 @@ final class FrameRequestTests: XCTestCase {
         XCTAssertEqual(msg["source"] as? String, "rayban")
         XCTAssertEqual(msg["image"] as? String, Data([1, 2, 3]).base64EncodedString())
     }
+
+    func testAHighRequestAnsweredWithTheUsualFrameSaysNormal() {
+        let req = FrameRequest(json: ["type": "frame_request", "id": "a", "detail": "high"])!
+        XCTAssertEqual(req.answer(image: Data([1]), source: "iphone", sent: .normal)["detail"] as? String, "normal")
+    }
+
+    func testNoFrameAnswerIsValidJSONWithANullImage() throws {
+        let req = FrameRequest(json: ["type": "frame_request", "id": "vc2-1"])!
+        let data = try JSONSerialization.data(withJSONObject: req.noFrameAnswer())
+        let back = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(back["type"] as? String, "frame")
+        XCTAssertEqual(back["request_id"] as? String, "vc2-1")
+        XCTAssertTrue(back["image"] is NSNull)
+    }
 }

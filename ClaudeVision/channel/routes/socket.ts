@@ -2,7 +2,7 @@
 import type { WebSocketHandler } from 'bun'
 import { checkAuth, unauthorized } from '../auth'
 import { deliver, type Source } from '../channel'
-import { storeFrame } from '../frames'
+import { answerWithoutFrame, storeFrame } from '../frames'
 import { log } from '../log'
 import { clients, nextId } from '../phones'
 import { type Route, UPGRADED } from './route'
@@ -33,12 +33,13 @@ export const socketHandler: WebSocketHandler<undefined> = {
         id?: string
         text?: string
         source?: string
-        image?: string // base64
+        image?: string | null // base64; null in a frame answer means the phone has no Frame
       }
       const id = msg.id ?? nextId()
       const source = (msg.source ?? 'iphone') as Source
 
       // The image becomes the newest Frame (frames.ts); it is not delivered.
+      if (msg.type === 'frame' && !msg.image && msg.request_id) answerWithoutFrame(msg.request_id)
       if (msg.image) {
         storeFrame(Buffer.from(msg.image, 'base64'), source, {
           detail: msg.detail === 'high' ? 'high' : 'normal',

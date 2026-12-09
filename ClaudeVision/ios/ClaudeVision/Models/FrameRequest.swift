@@ -36,14 +36,21 @@ struct FrameRequest: Equatable {
         }
     }
 
-    /// The `frame` message that answers this request.
-    func answer(image: Data, source: String) -> [String: Any] {
+    /// The `frame` message that answers this request. `sent` is the detail of
+    /// the Frame actually sent (a high request answered with the usual Frame
+    /// says normal), so the server files it right.
+    func answer(image: Data, source: String, sent: Detail? = nil) -> [String: Any] {
         [
             "type": "frame",
             "request_id": id,
-            "detail": detail.rawValue,
+            "detail": (sent ?? detail).rawValue,
             "source": source,
             "image": image.base64EncodedString(),
         ]
+    }
+
+    /// The answer when the phone has no Frame yet: look stops waiting at once.
+    func noFrameAnswer() -> [String: Any] {
+        ["type": "frame", "request_id": id, "image": NSNull()]
     }
 }

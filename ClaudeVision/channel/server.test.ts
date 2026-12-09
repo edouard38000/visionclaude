@@ -148,6 +148,8 @@ async function until<T>(get: () => T | undefined, ms = 5_000): Promise<T> {
   throw new Error(`condition not met after ${ms}ms`)
 }
 
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]
+
 function inboxFiles(): string[] {
   try {
     return readdirSync(join(stateDir, 'inbox'))
@@ -257,11 +259,11 @@ test('upload accepts the file field and the token as a query parameter; an image
   const before = seenNotes.length
   const form = new FormData()
   form.set('id', 'up-2')
-  form.set('file', new File([new Uint8Array([9, 9])], 'pic.png', { type: 'image/png' }))
+  form.set('file', new File([new Uint8Array(PNG)], 'pic.png', { type: 'image/png' }))
   const res = await fetch(base(`/upload?token=${TOKEN}`), { method: 'POST', body: form })
   expect(res.status).toBe(204)
   const saved = await until(() => inboxFiles().find(f => f.endsWith('-iphone.png')))
-  expect([...readFileSync(join(stateDir, 'inbox', saved))]).toEqual([9, 9])
+  expect([...readFileSync(join(stateDir, 'inbox', saved))]).toEqual(PNG)
   await Bun.sleep(200)
   expect(seenNotes.slice(before).map(x => x.meta.message_id)).not.toContain('up-2')
 })
@@ -465,14 +467,14 @@ test('websocket text message is delivered to Claude', async () => {
 test('websocket base64 image is saved as a Frame, not delivered', async () => {
   const { ws } = await openPhone()
   const before = seenNotes.length
-  ws.send(JSON.stringify({ id: 'ws-2', image: Buffer.from([1, 2, 3, 4]).toString('base64') }))
+  ws.send(JSON.stringify({ id: 'ws-2', image: Buffer.from([0xff, 0xd8, 0xff, 4]).toString('base64') }))
   const note = nextChannelNote('ws-2b')
   ws.send(JSON.stringify({ id: 'ws-2b', text: 'after the frame' }))
   const n = await note
   expect(n.meta.file_path).toBeUndefined()
   expect(seenNotes.slice(before).map(x => x.meta.message_id)).toEqual(['ws-2b'])
   const saved = inboxFiles().filter(f => f.endsWith('-iphone.jpg'))
-  expect(saved.map(f => [...readFileSync(join(stateDir, 'inbox', f))])).toContainEqual([1, 2, 3, 4])
+  expect(saved.map(f => [...readFileSync(join(stateDir, 'inbox', f))])).toContainEqual([0xff, 0xd8, 0xff, 4])
   ws.close()
 })
 

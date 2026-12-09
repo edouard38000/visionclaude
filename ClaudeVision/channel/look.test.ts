@@ -142,6 +142,7 @@ const FRAME_A = [0xff, 0xd8, 0xff, 0xa0, 1]
 const FRAME_B = [0xff, 0xd8, 0xff, 0xb0, 2]
 const FRAME_C = [0xff, 0xd8, 0xff, 0xc0, 3]
 const FRAME_HIGH = [0xff, 0xd8, 0xff, 0xee, 4]
+const FRAME_D = [0xff, 0xd8, 0xff, 0xd0, 5]
 
 describe('default setting: Claude Looks when it needs to', () => {
   let s: Server
@@ -229,10 +230,47 @@ describe('default setting: Claude Looks when it needs to', () => {
     await closePhone(p)
   })
 
+  test('a phone with no Frame answers at once; look does not wait out the timer', async () => {
+    const p = await openPhone(s)
+    p.ws.addEventListener('message', ev => {
+      const m = JSON.parse(String(ev.data))
+      if (m.type === 'frame_request') p.ws.send(JSON.stringify({ type: 'frame', request_id: m.id, image: null }))
+    })
+    const started = Date.now()
+    await look(s, 'high') // high waits 3x the 300 ms test wait
+    expect(Date.now() - started).toBeLessThan(600)
+    await closePhone(p)
+  })
+
+  test('bytes that are not an image are not kept as a Frame', async () => {
+    const p = await openPhone(s)
+    answerFrameRequests(p, () => [1, 2, 3, 4]) // not a JPEG/PNG/WebP/GIF
+    const content = await look(s)
+    expect(content.find(c => c.type === 'image')).toBeUndefined()
+    expect(content[0].text).toStartWith('No new Frame') // the newest real Frame, already seen
+    expect(content[0].text).toContain('Read ') // with its path, in case it left the context
+    await closePhone(p)
+  })
+
+  test('a late answer, after look gave up, is ignored', async () => {
+    const p = await openPhone(s)
+    const late: string[] = []
+    p.ws.addEventListener('message', ev => {
+      const m = JSON.parse(String(ev.data))
+      if (m.type === 'frame_request') late.push(m.id)
+    })
+    await look(s) // nobody answers: falls back, no new Frame
+    p.ws.send(JSON.stringify({ type: 'frame', request_id: late[0], image: b64(FRAME_D) }))
+    await Bun.sleep(100)
+    await closePhone(p)
+    const content = await look(s) // no phone now: the newest Frame is unchanged, D was dropped
+    expect(content.find(c => c.type === 'image')).toBeUndefined()
+  })
+
   test('a frame message from the phone is stored, never delivered as an Utterance', async () => {
     const before = s.notes.length
     const p = await openPhone(s)
-    p.ws.send(JSON.stringify({ type: 'frame', id: 'f-1', text: 'ignored', image: b64([7, 7, 7]) }))
+    p.ws.send(JSON.stringify({ type: 'frame', id: 'f-1', text: 'ignored', image: b64([0xff, 0xd8, 0xff, 7]) }))
     await utter(s, p, 'u-5', 'after')
     expect(s.notes.slice(before).map(n => n.meta.message_id)).toEqual(['u-5'])
     await closePhone(p)
