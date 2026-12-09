@@ -4,6 +4,8 @@ import SwiftUI
 struct ClaudeVisionApp: App {
     init() {
         GlassesRegistry.configureAtLaunch()
+        // Offline path (#31): the first internet probe runs before the first Utterance.
+        _ = InternetMonitor.shared
     }
 
     var body: some Scene {

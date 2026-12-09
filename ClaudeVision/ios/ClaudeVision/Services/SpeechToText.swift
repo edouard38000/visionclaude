@@ -31,19 +31,48 @@ protocol SpeechRecognizer {
                onError: @escaping @Sendable () -> Void) -> SpeechRecognition?
 }
 
-/// Apple Speech, on-device when the phone supports it.
+/// Where one recognition runs (offline path, #31).
+enum SpeechRecognitionPlan: Equatable {
+    /// On the phone: `requiresOnDeviceRecognition`, nothing leaves the phone.
+    case onDevice
+    /// Apple's servers: only online, on a phone without the on-device model.
+    case server
+    /// Offline on a phone without the on-device model: no recognition can run.
+    case unavailable
+
+    /// On-device whenever the phone supports it; with no internet, on-device
+    /// is required, since a server recognition would only fail.
+    static func choose(online: Bool, supportsOnDevice: Bool) -> SpeechRecognitionPlan {
+        if supportsOnDevice { return .onDevice }
+        return online ? .server : .unavailable
+    }
+
+    var requiresOnDeviceRecognition: Bool { self == .onDevice }
+}
+
+/// Apple Speech: on-device when the phone supports it, and always with no
+/// internet (`isOnline`, read when each recognition starts).
 struct AppleSpeechRecognizer: SpeechRecognizer {
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private let isOnline: @Sendable () -> Bool
+
+    init(isOnline: @escaping @Sendable () -> Bool = { true }) {
+        self.isOnline = isOnline
+    }
 
     func start(onResult: @escaping @Sendable (RecognizedSpeech) -> Void,
                onError: @escaping @Sendable () -> Void) -> SpeechRecognition? {
         guard let recognizer else { return nil }
+        let plan = SpeechRecognitionPlan.choose(online: isOnline(),
+                                                supportsOnDevice: recognizer.supportsOnDeviceRecognition)
+        guard plan != .unavailable else {
+            print("[Speech] No internet and no on-device recognition on this phone")
+            return nil
+        }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
-        if recognizer.supportsOnDeviceRecognition {
-            request.requiresOnDeviceRecognition = true
-        }
+        request.requiresOnDeviceRecognition = plan.requiresOnDeviceRecognition
         let task = recognizer.recognitionTask(with: request) { result, error in
             if let result {
                 onResult(RecognizedSpeech(

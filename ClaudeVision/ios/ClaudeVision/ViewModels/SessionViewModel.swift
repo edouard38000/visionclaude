@@ -117,7 +117,7 @@ class SessionViewModel: ObservableObject {
         self.bridge = ClaudeBridge(config: config)
         self.allGlasses = glasses
         self.speechManager = speechManager
-        self.replyVoice = ReplyVoice(phone: speechManager)
+        self.replyVoice = ReplyVoice(phone: speechManager, isOnline: { InternetMonitor.shared.isOnline })
         let choice = GlassesChoice.load()
         self.activeGlassesID = glasses.first { $0.id == choice.active }?.id ?? glasses[0].id
         self.lastWearableID = choice.lastWearable

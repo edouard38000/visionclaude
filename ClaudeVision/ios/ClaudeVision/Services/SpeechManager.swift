@@ -157,7 +157,8 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
     }
 
     init(speechToText: SpeechToText? = nil) {
-        self.speechToText = speechToText ?? SpeechToText()
+        self.speechToText = speechToText
+            ?? SpeechToText(recognizer: AppleSpeechRecognizer(isOnline: { InternetMonitor.shared.isOnline }))
         super.init()
         appleSynthesizer.delegate = self
         self.speechToText.$transcribedText.assign(to: &$transcribedText)
@@ -246,6 +247,12 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
         } else {
             speakWithApple(text)
         }
+    }
+
+    func speakInOwnVoice(_ text: String) {
+        stopSpeaking()
+        isSpeaking = true
+        speakWithApple(text)
     }
 
     func stopSpeaking() {
