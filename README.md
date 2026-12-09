@@ -103,7 +103,7 @@ Open the VisionClaude app on your iPhone, go to **Settings**, and enter:
 
 | Setting | Value |
 |---|---|
-| **Host** | Your Mac's IP (shown on dashboard) |
+| **Address** | Your Mac's IP (shown on dashboard), or its Tailscale https address ([away from home](#use-it-away-from-home-tailscale)) |
 | **Port** | `18790` |
 | **Channel Token** | Copy from dashboard |
 
@@ -112,6 +112,20 @@ Tap **Connect**. You should see a green status indicator — you're now talking 
 ### Step 5: Start Talking
 
 Point your camera at something and say *"What am I looking at?"* — Claude describes it. Say *"Email this to my team"* — Claude uses your email MCP tool. Every tool and skill in your Cowork session is available through voice.
+
+### Use it away from home (Tailscale)
+
+[Tailscale](https://tailscale.com/download) lets the phone reach your computer from anywhere, on mobile data too, over an https address that only your own devices can open.
+
+1. Install Tailscale on the computer and on the iPhone, and sign in to the same account on both.
+2. On the computer, with the channel running, publish its port to your tailnet:
+   ```bash
+   tailscale serve --bg 18790
+   ```
+   It prints an address like `https://my-mac.tailnet-name.ts.net` (the first time, it may ask you to turn on HTTPS for your tailnet in the Tailscale admin page). `tailscale serve status` shows it again; `tailscale serve --https=443 off` stops it.
+3. In the iOS app → Settings, paste that whole `https://…ts.net` address into **Address**. The port comes with it, so **Port** is ignored. Keep the same **Channel Token**.
+
+The app then talks https and wss for everything (messages, Frames, files, the Reply voice). A bare name or IP in **Address** still connects the old way, on your Wi-Fi with **Port**.
 
 ### Windows (community-tested)
 
@@ -131,7 +145,7 @@ It does the same steps as `setup.sh` (dependencies through `winget`/npm, Bun, Cl
 
 1. Install Tailscale on the PC and on the iPhone, signed in to the same account.
 2. Find the PC's address with `tailscale ip -4` (a `100.x.y.z` IP) or use its Tailscale name (e.g. `my-pc` or `my-pc.tailnet-name.ts.net`).
-3. In the iOS app → Settings, set **Host** to that name or IP, **Port** `18790`, and paste the **Channel Token** from the dashboard.
+3. In the iOS app → Settings, set **Address** to that name or IP (or the `https://` address from [`tailscale serve`](#use-it-away-from-home-tailscale)), **Port** `18790`, and paste the **Channel Token** from the dashboard.
 4. If Windows Firewall asks whether Bun may use the network, allow it.
 
 **What differs from macOS:**
