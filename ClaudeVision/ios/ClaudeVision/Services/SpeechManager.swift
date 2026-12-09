@@ -144,8 +144,21 @@ class SpeechManager: NSObject, ObservableObject {
     // Pause detection
     private var silenceTimer: Timer?
     private var pauseThreshold: TimeInterval = 1.5
-    var onSpeechPause: ((String) -> Void)?
+    /// An Utterance ended: its text, and its mic audio when `collectsUtteranceAudio` is on.
+    var onSpeechPause: ((String, UtteranceAudio?) -> Void)?
     var onSpeechFinished: (() -> Void)?
+
+    // Owner-only listening: the same tap that feeds speech-to-text also keeps the
+    // Utterance's audio for the owner check.
+    var collectsUtteranceAudio = false
+    /// Whether the current listening session's tap collects audio (fixed when it starts).
+    private var sessionCollectsAudio = false
+    /// Bumped on every start/stop so late recognizer callbacks of an old session are ignored.
+    private var listenGeneration = 0
+    private let utteranceAudio = UtteranceAudioBuffer(maxSeconds: 30)
+    // Voiceprint reading: recorded through the same session, route and tap as live use.
+    private let voiceprintAudio = UtteranceAudioBuffer(maxSeconds: 45)
+    @Published var isRecordingVoiceprint = false
 
     override init() {
         super.init()
@@ -221,16 +234,22 @@ class SpeechManager: NSObject, ObservableObject {
                          userInfo: [NSLocalizedDescriptionKey: "Audio input not ready — try again"])
         }
 
+        utteranceAudio.reset()
+        sessionCollectsAudio = collectsUtteranceAudio
+        let audioBuffer = sessionCollectsAudio ? utteranceAudio : nil
         inputNode.installTap(onBus: 0, bufferSize: 4096, format: recordingFormat) { [weak self] buffer, _ in
             self?.recognitionRequest?.append(buffer)
+            audioBuffer?.append(buffer)
         }
 
         audioEngine.prepare()
         try audioEngine.start()
 
+        listenGeneration += 1
+        let generation = listenGeneration
         recognitionTask = speechRecognizer?.recognitionTask(with: request) { [weak self] result, error in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, generation == self.listenGeneration, self.isListening else { return }
                 if let result {
                     self.transcribedText = result.bestTranscription.formattedString
                     self.resetSilenceTimer()
@@ -245,10 +264,14 @@ class SpeechManager: NSObject, ObservableObject {
     }
 
     func stopListening() {
+        listenGeneration += 1
         silenceTimer?.invalidate()
         silenceTimer = nil
-        audioEngine.stop()
-        audioEngine.inputNode.removeTap(onBus: 0)
+        // The Voiceprint reading uses the same engine and tap: leave it running.
+        if !isRecordingVoiceprint {
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+        }
         recognitionRequest?.endAudio()
         recognitionRequest = nil
         recognitionTask?.cancel()
@@ -264,17 +287,55 @@ class SpeechManager: NSObject, ObservableObject {
     }
 
     private func handleSpeechPause() {
-        let text = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        stopListening()
-        onSpeechPause?(text)
+        endUtterance()
     }
 
     private func handleFinalResult() {
+        endUtterance()
+    }
+
+    private func endUtterance() {
         let text = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         stopListening()
-        onSpeechPause?(text)
+        let audio = sessionCollectsAudio ? utteranceAudio.snapshot() : nil
+        onSpeechPause?(text, audio)
+    }
+
+    // MARK: - Voiceprint recording (Owner-only listening)
+
+    /// Records the owner's reading through the same audio session, route and
+    /// input tap as live listening, without speech-to-text.
+    func startVoiceprintRecording() throws {
+        if isSpeaking { stopSpeaking() }
+        stopListening()
+        try AudioSessionManager.shared.configureForVoiceChat()
+        audioEngine.reset()
+
+        let inputNode = audioEngine.inputNode
+        let recordingFormat = inputNode.outputFormat(forBus: 0)
+        guard recordingFormat.channelCount > 0, recordingFormat.sampleRate > 0 else {
+            throw NSError(domain: "SpeechManager", code: -1,
+                         userInfo: [NSLocalizedDescriptionKey: "Audio input not ready — try again"])
+        }
+        let buffer = voiceprintAudio
+        buffer.reset()
+        inputNode.installTap(onBus: 0, bufferSize: 4096, format: recordingFormat) { pcm, _ in
+            buffer.append(pcm)
+        }
+        audioEngine.prepare()
+        try audioEngine.start()
+        isRecordingVoiceprint = true
+    }
+
+    /// Stops the reading and returns its audio.
+    func stopVoiceprintRecording() -> UtteranceAudio {
+        if isRecordingVoiceprint {
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+            isRecordingVoiceprint = false
+        }
+        return voiceprintAudio.snapshot()
     }
 
     // MARK: - TTS

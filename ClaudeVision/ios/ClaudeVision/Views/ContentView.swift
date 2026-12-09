@@ -126,7 +126,8 @@ struct ContentView: View {
                 rayBanManager: viewModel.rayBanManager,
                 modeManager: viewModel.modeManager,
                 onConnect: { Task { await viewModel.connect() } },
-                onConnectGlasses: { Task { await viewModel.connectGlasses() } }
+                onConnectGlasses: { Task { await viewModel.connectGlasses() } },
+                session: viewModel
             )
         }
         .onTapGesture {
