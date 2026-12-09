@@ -1,4 +1,4 @@
-// /send-sms: send an iMessage from the computer.
+// /send-sms: send an iMessage from the computer (macOS only; 501 elsewhere).
 import { logActivity } from '../activity'
 import { checkAuth, unauthorized } from '../auth'
 import { sendIMessage } from '../platform'
@@ -26,7 +26,8 @@ export const sendSmsRoute: Route = async (req, url) => {
       })
       return Response.json({ ok: true, method: 'imessage' })
     }
-    return Response.json({ ok: false, error: sent.error }, { status: 500 })
+    // 501 when the computer can't send iMessages at all (not macOS)
+    return Response.json({ ok: false, error: sent.error }, { status: sent.unsupported ? 501 : 500 })
   } catch (e) {
     return Response.json({ error: String(e) }, { status: 500 })
   }
