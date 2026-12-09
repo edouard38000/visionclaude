@@ -1,0 +1,71 @@
+# CI for every pull request and for main (ticket #3, spec #2).
+#
+# channel: the channel server's outside-interface tests (bun test), on the
+#   victus self-hosted runner.
+# ios: XcodeGen project, app build and XCTest on a simulator, on the Mac
+#   self-hosted runner labelled `visionclaude`. Until that runner is
+#   registered this job stays queued.
+#
+# Both jobs run on Edouard's own machines, so pull requests from forks are
+# skipped: only branches of this repo run here.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Cancel superseded PR runs only; every push to main keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  channel:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, victus]
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ClaudeVision/channel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Test
+        run: bun test
+
+  ios:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, visionclaude]
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ClaudeVision/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Build and test on a simulator
+        run: |
+          # Newest iOS runtime's first iPhone simulator.
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          def ver(k): return [int(n) for n in re.findall(r"\d+", k.split("iOS-")[-1])]
+          phones = [x["udid"] for k in sorted((k for k in d if ".iOS-" in k), key=ver, reverse=True)
+                    for x in d[k] if x["name"].startswith("iPhone")]
+          sys.exit("no iPhone simulator installed") if not phones else print(phones[0])
+          ')
+          xcodebuild test \
+            -project ClaudeVision.xcodeproj \
+            -scheme ClaudeVision \
+            -destination "id=$udid" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
