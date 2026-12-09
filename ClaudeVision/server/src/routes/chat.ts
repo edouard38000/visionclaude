@@ -21,10 +21,12 @@ export function createChatRouter(
       }
 
       const { id, messages } = conversations.getOrCreate(body.conversation_id);
+      // A Frame already sent in this conversation is not sent again.
+      const images = conversations.newFrames(id, body.images);
+      const text = body.text || (images.length ? "" : "(the same view as before)");
 
       // Queue the API call to prevent concurrent races
-      const chatFn = () =>
-        claudeClient.chat(messages, body.text || "", body.images);
+      const chatFn = () => claudeClient.chat(messages, text, images);
 
       const { responseText, toolCalls } = requestQueue
         ? await requestQueue.enqueue(chatFn)
@@ -32,16 +34,16 @@ export function createChatRouter(
 
       // Update conversation history
       const userContent: any[] = [];
-      if (body.images && body.images.length > 0) {
-        for (const img of body.images) {
+      if (images.length > 0) {
+        for (const img of images) {
           userContent.push({
             type: "image",
             source: { type: "base64", media_type: "image/jpeg", data: img },
           });
         }
       }
-      if (body.text) {
-        userContent.push({ type: "text", text: body.text });
+      if (text) {
+        userContent.push({ type: "text", text });
       }
 
       conversations.append(

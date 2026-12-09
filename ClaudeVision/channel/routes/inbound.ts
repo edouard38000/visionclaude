@@ -1,15 +1,16 @@
 // /upload and /message: the phone's messages to Claude over HTTP.
 // Both need the token; routes/index.ts checks it before they run.
-import { mkdirSync, writeFileSync } from 'fs'
-import { extname, join } from 'path'
 import { logActivity } from '../activity'
 import { deliver, type Source } from '../channel'
-import { INBOX_DIR } from '../config'
-import { log } from '../log'
+import { storeUploadedFrame } from '../frames'
 import { clients, nextId } from '../phones'
 import type { Route } from './route'
 
-/** Image upload from the iOS app (multipart: id, text, source, image or file). */
+/**
+ * Upload from the iOS app (multipart: id, text, source, image or file). The
+ * image becomes the newest Frame (frames.ts); the text, if any, is delivered
+ * as an Utterance. An image with no text is a Frame only: nothing is delivered.
+ */
 export const uploadRoute: Route = async (req, url) => {
   if (url.pathname !== '/upload' || req.method !== 'POST') return null
   const form = await req.formData()
@@ -18,17 +19,9 @@ export const uploadRoute: Route = async (req, url) => {
   const source = String(form.get('source') ?? 'iphone') as Source
   const f = form.get('image') ?? form.get('file')
 
-  let image: { path: string; name: string } | undefined
-  if (f instanceof File && f.size > 0) {
-    mkdirSync(INBOX_DIR, { recursive: true })
-    const ext = extname(f.name).toLowerCase() || '.jpg'
-    const path = join(INBOX_DIR, `${Date.now()}-${source}${ext}`)
-    writeFileSync(path, Buffer.from(await f.arrayBuffer()))
-    image = { path, name: f.name }
-    log(`📷 saved ${source} image: ${path} (${(f.size / 1024).toFixed(0)}KB)`)
-  }
-
-  deliver(id, text, source, image)
+  const hasImage = f instanceof File && f.size > 0
+  if (hasImage) await storeUploadedFrame(f, source)
+  if (text.trim() || !hasImage) deliver(id, text, source)
   return new Response(null, { status: 204 })
 }
 

@@ -158,6 +158,13 @@ class SessionViewModel: ObservableObject {
             }
         }
 
+        // Claude called look: answer with a fresh Frame from the active source.
+        bridge.onFrameRequest = { [weak self] request in
+            Task { @MainActor [weak self] in
+                self?.answerFrameRequest(request)
+            }
+        }
+
         bridge.onDisconnect = { [weak self] in
             Task { @MainActor in
                 self?.state = .disconnected
@@ -460,6 +467,30 @@ class SessionViewModel: ObservableObject {
 
     private func resumeListeningAfterVoiceprint() {
         if isConnected && !speechManager.isListening { startListening() }
+    }
+
+    // MARK: - Look (ticket #6)
+
+    /// A normal request gets the newest prepped Frame; a high-detail one gets
+    /// the newest full image, sized to the high-detail long edge. No Frame
+    /// yet: no answer, and the server falls back to the newest it has.
+    private func answerFrameRequest(_ request: FrameRequest) {
+        let source = activeFrameSource == .rayBan ? "rayban" : "iphone"
+        let latest: Data? = activeFrameSource == .rayBan ? rayBanManager.latestFrame : cameraManager.latestFrame
+        let full: UIImage? = activeFrameSource == .rayBan ? rayBanManager.latestImage : cameraManager.latestImage
+        guard request.detail == .high, let full else {
+            if let latest { bridge.sendFrame(request, image: latest, source: source) }
+            return
+        }
+        let longEdge = request.longEdge(normal: config.frameLongEdge ?? FramePrep.placeholderLongEdge)
+        let quality = config.videoJPEGQuality
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let data = FramePrep.jpeg(from: full, longEdge: longEdge, jpegQuality: quality)
+            await MainActor.run {
+                guard let self, let image = data ?? latest else { return }
+                self.bridge.sendFrame(request, image: image, source: source)
+            }
+        }
     }
 
     // MARK: - Send Message

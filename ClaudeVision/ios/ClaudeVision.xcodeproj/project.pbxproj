@@ -13,16 +13,19 @@
 		1A238EAD9D1126CF37177585 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
 		25A8B74F9507C6E8039685DE /* SessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57FAB5518FCC84C79B8DCA9A /* SessionViewModel.swift */; };
 		26DF4D6AB4300A244E2F9993 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = F89EE55D2F5EFD824C5EAAA1 /* MWDATCamera */; };
+		29D7A33AFF39AA551D660D78 /* FrameRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE080C05028993A884986DC0 /* FrameRequestTests.swift */; };
 		2B16B14BDA0A1CF77B512438 /* VisionModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */; };
 		2F08588A0FA5377BED01C1DB /* FrameSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704D8A46187AD105F8BE0E3F /* FrameSource.swift */; };
 		3FDF7F0AAA360B8773806769 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6CC34BA60D99796648D08667 /* Preview Assets.xcassets */; };
 		469CFAAD6292414FB1833B6F /* ModeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97A69C4B33A208E5B740199 /* ModeManager.swift */; };
+		49F885263ADA01142955F3E5 /* FrameRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05436DD491AEC88766D7A6B /* FrameRequest.swift */; };
 		513C996089182BCDA9EC21E6 /* CameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6399D29511D56878F01F5204 /* CameraManager.swift */; };
 		5EDB67BE47CF5921477551EE /* OwnerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */; };
 		6012CFFEE378552524979ADD /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
 		6405C8BC1770E52F7FF48717 /* SpeechManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */; };
 		724F434A533F1D7D63507D0A /* ClaudeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F3069E25AC77AD72DFEB548 /* ClaudeBridge.swift */; };
 		7B9EB5C35AA99FFC8E91F8B2 /* RayBanManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0160BE25F91F5DE8B717653 /* RayBanManager.swift */; };
+		7DB7A1AABCB903ED450EE33C /* FrameRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05436DD491AEC88766D7A6B /* FrameRequest.swift */; };
 		813350DBBD4E2EBA68DD25DB /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
 		83375B61622FFB28135BDCA2 /* TranscriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */; };
 		856B82DACC849A0DC24A9525 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B5455D3CE56E037F92BB98 /* SettingsView.swift */; };
@@ -64,6 +67,7 @@
 		92D88A83F09D5107BD2F91B6 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		98E55A0878E3210165D23655 /* ClaudeVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionModeTests.swift; sourceTree = "<group>"; };
+		B05436DD491AEC88766D7A6B /* FrameRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRequest.swift; sourceTree = "<group>"; };
 		B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConfigTests.swift; sourceTree = "<group>"; };
 		BDF4813DB1EA59FA54AD0EE2 /* ClaudeVisionTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ClaudeVisionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptView.swift; sourceTree = "<group>"; };
@@ -71,6 +75,7 @@
 		D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeVisionApp.swift; sourceTree = "<group>"; };
 		DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePrepTests.swift; sourceTree = "<group>"; };
 		ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechManager.swift; sourceTree = "<group>"; };
+		EE080C05028993A884986DC0 /* FrameRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRequestTests.swift; sourceTree = "<group>"; };
 		F0160BE25F91F5DE8B717653 /* RayBanManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RayBanManager.swift; sourceTree = "<group>"; };
 		F97A69C4B33A208E5B740199 /* ModeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -95,6 +100,7 @@
 			children = (
 				485A5E24F72ECE1BCAB326AD /* ChatModels.swift */,
 				0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */,
+				B05436DD491AEC88766D7A6B /* FrameRequest.swift */,
 				F97A69C4B33A208E5B740199 /* ModeManager.swift */,
 				06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */,
 				43B211DB3670DC6B1096A7F0 /* VisionMode.swift */,
@@ -116,6 +122,7 @@
 			children = (
 				B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */,
 				DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */,
+				EE080C05028993A884986DC0 /* FrameRequestTests.swift */,
 				69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */,
 				AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */,
 			);
@@ -295,6 +302,8 @@
 				9A4D2F42AFA923803CFFC112 /* ClaudeConfigTests.swift in Sources */,
 				6012CFFEE378552524979ADD /* FramePrep.swift in Sources */,
 				F33B15A1EB1585C396234EDB /* FramePrepTests.swift in Sources */,
+				49F885263ADA01142955F3E5 /* FrameRequest.swift in Sources */,
+				29D7A33AFF39AA551D660D78 /* FrameRequestTests.swift in Sources */,
 				E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */,
 				FF31E92BD120BD538CFF9683 /* OwnerCheckTests.swift in Sources */,
 				F2EB989E6E65670342A55DA5 /* VisionMode.swift in Sources */,
@@ -314,6 +323,7 @@
 				9864E1522823865D7292FA82 /* ClaudeVisionApp.swift in Sources */,
 				C7D9F412F3607F657FC2F90A /* ContentView.swift in Sources */,
 				813350DBBD4E2EBA68DD25DB /* FramePrep.swift in Sources */,
+				7DB7A1AABCB903ED450EE33C /* FrameRequest.swift in Sources */,
 				2F08588A0FA5377BED01C1DB /* FrameSource.swift in Sources */,
 				469CFAAD6292414FB1833B6F /* ModeManager.swift in Sources */,
 				5EDB67BE47CF5921477551EE /* OwnerCheck.swift in Sources */,

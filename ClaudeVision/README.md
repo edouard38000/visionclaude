@@ -175,6 +175,12 @@ The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin13
 - Activity log showing all inbound/outbound messages
 - Live client connection count
 
+### Look: Claude sees only when it needs to
+- Your words reach Claude without a picture. When a question needs sight, Claude calls the `look` tool, which asks the phone for a fresh Frame and returns it as an image (`detail: "high"` gives a larger Frame for reading small text).
+- A Frame Claude already saw is never sent again: a second look with nothing new says so instead.
+- Fallback: set `VISIONCLAUDE_FRAME_WITH_UTTERANCE=1` (environment or `~/.claude/channels/visionclaude/.env`) to send the newest Frame with every Utterance, still never twice.
+- The look pattern comes from [evalstate/mcp-webcam](https://github.com/evalstate/mcp-webcam) (MIT).
+
 ### Security
 - **Shared secret token** — auto-generated, required for all connections
 - Token stored at `~/.claude/channels/visionclaude/.channel-token` (owner-only permissions)
@@ -192,6 +198,7 @@ By default, Claude Code prompts for approval on every action from the phone. Cho
     "allow": [
       "mcp__visionclaude__reply",
       "mcp__visionclaude__edit_message",
+      "mcp__visionclaude__look",
       "Read(~/.claude/channels/visionclaude/**)"
     ]
   }
