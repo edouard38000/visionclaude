@@ -9,6 +9,7 @@ struct SettingsView: View {
     @ObservedObject var modeManager: ModeManager
     let onConnect: () -> Void
     let onConnectGlasses: () -> Void
+    @ObservedObject var session: SessionViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var testResult: String?
     @State private var isTesting = false
@@ -38,6 +39,9 @@ struct SettingsView: View {
 
                 // -- Voice & Speech --
                 voiceSection
+
+                // -- Owner-only listening --
+                OwnerVoiceSection(session: session, accentColor: accentColor)
 
                 // -- ElevenLabs --
                 elevenLabsSection

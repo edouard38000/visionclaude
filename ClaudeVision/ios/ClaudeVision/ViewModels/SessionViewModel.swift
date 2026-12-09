@@ -2,6 +2,16 @@ import Foundation
 import Combine
 import UIKit
 
+enum VoiceprintStatus: Equatable {
+    case idle
+    case recording
+    case processing
+    case failed(String)
+
+    /// Shortest reading accepted for a Voiceprint.
+    static let minimumSeconds: Double = 10
+}
+
 enum SessionState: String {
     case disconnected = "Disconnected"
     case idle = "Ready"
@@ -43,6 +53,19 @@ class SessionViewModel: ObservableObject {
     // Mode system
     @Published var modeManager = ModeManager()
 
+    // Owner-only listening (ticket #10)
+    @Published var ownerVoice: OwnerVoiceConfig {
+        didSet {
+            ownerVoice.save()
+            speechManager.collectsUtteranceAudio = ownerVoice.enabled
+            if ownerVoice.enabled && !oldValue.enabled { warmUpOwnerCheck() }
+        }
+    }
+    @Published private(set) var voiceprint: Voiceprint? = VoiceprintStore.load()
+    @Published private(set) var voiceprintStatus: VoiceprintStatus = .idle
+    /// An Utterance is being checked against the Voiceprint: hold the mic until it's decided.
+    private var isCheckingOwner = false
+
     // QR/Barcode toast
     @Published var codeToastMessage: String?
     @Published var codeToastDetectedCode: DetectedCode?
@@ -53,9 +76,12 @@ class SessionViewModel: ObservableObject {
     let rayBanManager = RayBanManager()
     private var cancellables = Set<AnyCancellable>()
 
-    init(config: ClaudeConfig = ClaudeConfig.load()) {
+    init(config: ClaudeConfig = ClaudeConfig.load(), ownerVoice: OwnerVoiceConfig = OwnerVoiceConfig.load()) {
         self.config = config
+        self.ownerVoice = ownerVoice
         self.bridge = ClaudeBridge(config: config)
+        speechManager.collectsUtteranceAudio = ownerVoice.enabled
+        if ownerVoice.enabled { warmUpOwnerCheck() }
         setupBindings()
         setupBridgeCallbacks()
         setupCodeDetection()
@@ -293,6 +319,8 @@ class SessionViewModel: ObservableObject {
     }
 
     func startListening() {
+        // The Voiceprint reading owns the mic until it ends.
+        guard !speechManager.isRecordingVoiceprint, !isCheckingOwner else { return }
         if speechManager.isSpeaking {
             speechManager.stopSpeaking()
         }
@@ -310,9 +338,9 @@ class SessionViewModel: ObservableObject {
             .receive(on: RunLoop.main)
             .assign(to: &$currentTranscription)
 
-        speechManager.onSpeechPause = { [weak self] text in
+        speechManager.onSpeechPause = { [weak self] text, audio in
             Task { @MainActor in
-                await self?.handleUserSpeech(text)
+                await self?.handleUtterance(text, audio: audio)
             }
         }
 
@@ -325,6 +353,111 @@ class SessionViewModel: ObservableObject {
                 self?.state = .idle
             }
             .store(in: &cancellables)
+    }
+
+    // MARK: - Owner-only listening
+
+    /// A spoken Utterance. With Owner-only listening on, it reaches the server only
+    /// if its voice matches the Voiceprint; anything else (no Voiceprint, no audio,
+    /// a failed check) is dropped. Typed text and scanned codes skip this check.
+    private func handleUtterance(_ text: String, audio: UtteranceAudio?) async {
+        guard ownerVoice.enabled else {
+            await handleUserSpeech(text)
+            return
+        }
+        guard !isProcessing, !isCheckingOwner else { return }
+        currentTranscription = ""
+        guard let voiceprint else {
+            rejectUtterance(reason: "Owner-only listening is on but no Voiceprint is recorded — record it in Settings")
+            return
+        }
+        let started = Date()
+        isCheckingOwner = true
+        let verdict: OwnerCheck.Verdict
+        do {
+            if let audio, let embedding = try await OwnerVoiceEmbedder.shared.embed(audio) {
+                verdict = OwnerCheck.verdict(utterance: embedding, voiceprint: voiceprint, threshold: ownerVoice.threshold)
+            } else {
+                verdict = .invalid
+            }
+        } catch {
+            print("[OwnerVoice] Check failed: \(error.localizedDescription)")
+            verdict = .invalid
+        }
+        isCheckingOwner = false
+        let ms = Int(Date().timeIntervalSince(started) * 1000)
+        print("[OwnerVoice] \(verdict) in \(ms) ms (threshold \(ownerVoice.threshold))")
+        if verdict.isOwner {
+            await handleUserSpeech(text)
+        } else {
+            rejectUtterance(reason: nil)
+        }
+    }
+
+    /// Drops an Utterance without sending anything and goes back to listening.
+    private func rejectUtterance(reason: String?) {
+        state = .idle
+        if isConnected { startListening() }
+        // After startListening, which clears errorMessage, so the reason stays on screen.
+        if let reason { errorMessage = reason }
+    }
+
+    /// Loads the CAM++ model ahead of the first check (only once a Voiceprint exists,
+    /// so turning the switch on never starts a download by itself).
+    private func warmUpOwnerCheck() {
+        guard voiceprint != nil else { return }
+        Task { await OwnerVoiceEmbedder.shared.warmUp() }
+    }
+
+    /// Starts the ~30 s Voiceprint reading through the live mic path.
+    func startVoiceprintRecording() {
+        // Never record Claude's own Reply voice into the Voiceprint.
+        guard !isProcessing, !speechManager.isSpeaking, state != .speaking, state != .thinking else {
+            voiceprintStatus = .failed("Wait until Claude has finished answering, then record")
+            return
+        }
+        speechManager.stopListening()
+        do {
+            try speechManager.startVoiceprintRecording()
+            state = .idle
+            voiceprintStatus = .recording
+        } catch {
+            voiceprintStatus = .failed("Mic: \(error.localizedDescription)")
+        }
+    }
+
+    /// Ends the reading, makes the Voiceprint and stores it on the phone.
+    func finishVoiceprintRecording() async {
+        let audio = speechManager.stopVoiceprintRecording()
+        guard audio.duration >= VoiceprintStatus.minimumSeconds else {
+            voiceprintStatus = .failed("Too short — read for about 30 seconds")
+            return
+        }
+        voiceprintStatus = .processing
+        do {
+            guard let embedding = try await OwnerVoiceEmbedder.shared.enroll(audio) else {
+                voiceprintStatus = .failed("Couldn't make a Voiceprint from that recording")
+                return
+            }
+            let made = Voiceprint(embedding: embedding, recordedAt: Date())
+            try VoiceprintStore.save(made)
+            voiceprint = made
+            voiceprintStatus = .idle
+            resumeListeningAfterVoiceprint()
+        } catch {
+            voiceprintStatus = .failed(error.localizedDescription)
+        }
+    }
+
+    func cancelVoiceprintRecording() {
+        guard voiceprintStatus != .processing else { return }
+        _ = speechManager.stopVoiceprintRecording()
+        voiceprintStatus = .idle
+        resumeListeningAfterVoiceprint()
+    }
+
+    private func resumeListeningAfterVoiceprint() {
+        if isConnected && !speechManager.isListening { startListening() }
     }
 
     // MARK: - Send Message

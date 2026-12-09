@@ -12,6 +12,10 @@ packages:
     # (sessions come from DeviceSession.addStream) and 0.7.0 renamed StreamSession
     # to Stream; RayBanManager.swift uses both. Ticket #17 moves to DAT 1.1.
     exactVersion: "0.5.0"
+  # Owner-only listening (#10): CAM++ speaker embedder. Apache-2.0.
+  FluidAudio:
+    url: https://github.com/FluidInference/FluidAudio
+    exactVersion: "0.18.6"
 
 targets:
   ClaudeVision:
@@ -24,6 +28,7 @@ targets:
         product: MWDATCore
       - package: meta-wearables-dat-ios
         product: MWDATCamera
+      - package: FluidAudio
     settings:
       base:
         INFOPLIST_FILE: ClaudeVision/Info.plist
@@ -46,6 +51,7 @@ targets:
       - ClaudeVisionTests
       - path: ClaudeVision/Models/VisionMode.swift
       - path: ClaudeVision/Services/FramePrep.swift
+      - path: ClaudeVision/Models/OwnerCheck.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
