@@ -17,7 +17,7 @@ const VOICE_ID = 'voice-from-env-file'
 
 type StubCall = { voice: string; model: string; key: string | null; format: string | null; text: string }
 /** Per-model behaviour: 'stream' sends a first chunk, then the rest on release(). */
-type ModelBehaviour = 'stream' | 'fail'
+type ModelBehaviour = 'stream' | 'fail' | 'hang'
 
 const calls: StubCall[] = []
 let behaviour: Record<string, ModelBehaviour> = {}
@@ -42,6 +42,11 @@ const stub = Bun.serve({
     })
     const b = behaviour[body.model_id] ?? 'fail'
     if (b === 'fail') return Response.json({ detail: 'stub failure' }, { status: 400 })
+    if (b === 'hang') {
+      // Never answers; ends when the server aborts the request.
+      await new Promise<void>(r => req.signal.addEventListener('abort', () => r()))
+      return new Response('aborted', { status: 499 })
+    }
     const released = new Promise<void>(r => (release = r))
     stubFinished = false
     return new Response(
@@ -211,6 +216,31 @@ test('when every model fails, the route tells the phone to use its own voice', a
   expect(await res.json()).toMatchObject({ fallback: 'device' })
   expect(calls.map(c => c.model)).toEqual(['eleven_v4_turbo', 'eleven_flash_v2_5'])
 })
+
+test('when the first model hangs, the fallback model still plays', async () => {
+  behaviour = { eleven_v4_turbo: 'hang', eleven_flash_v2_5: 'stream' }
+  const url = await replyAudioUrl('first model hangs')
+  const t0 = Date.now()
+  const res = await fetch(base(url!), { headers: auth })
+  // Inside the phone's 10 s wait for first audio (StreamedVoicePlayer.startTimeout).
+  expect(Date.now() - t0).toBeLessThan(8_000)
+  expect(res.headers.get('x-voice-model')).toBe('eleven_flash_v2_5')
+  release()
+  await res.arrayBuffer()
+  expect(calls.map(c => c.model)).toEqual(['eleven_v4_turbo', 'eleven_flash_v2_5'])
+}, 15_000)
+
+test('a phone that hangs up stops the server from trying the next model', async () => {
+  behaviour = { eleven_v4_turbo: 'hang', eleven_flash_v2_5: 'stream' }
+  const url = await replyAudioUrl('phone hangs up')
+  const phone = new AbortController()
+  const req = fetch(base(url!), { headers: auth, signal: phone.signal }).catch(() => undefined)
+  while (calls.length === 0) await Bun.sleep(10)
+  phone.abort()
+  await req
+  await Bun.sleep(5_000) // past the server's 4 s wait on the first model
+  expect(calls.map(c => c.model)).toEqual(['eleven_v4_turbo'])
+}, 15_000)
 
 test('the voice route needs the token, and each URL is used once', async () => {
   behaviour = { eleven_v4_turbo: 'stream' }

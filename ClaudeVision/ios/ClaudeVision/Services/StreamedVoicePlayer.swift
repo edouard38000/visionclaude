@@ -1,5 +1,6 @@
 import AVFoundation
 import AudioStreaming
+import os
 
 /// Plays the Reply voice while it is still arriving from the channel server's
 /// /voice/<id> route (spec #2, ticket #7), with dimitris-c/AudioStreaming (MIT).
@@ -20,13 +21,17 @@ final class StreamedVoicePlayer: NSObject {
     static let shared = StreamedVoicePlayer()
 
     /// How long to wait for the first audio before giving up on the stream.
-    var startTimeout: TimeInterval = 8
+    /// Longer than the server's two model attempts (4 s each, voice.ts).
+    var startTimeout: TimeInterval = 10
 
     private let player = AudioPlayer()
     private var currentURL: URL?
     private var started = false
     private var completion: ((Outcome) -> Void)?
     private var startTimer: Timer?
+    /// Bumped on every play, so an error raised for an older reply is ignored.
+    /// Locked because AudioStreaming may call the delegate off the main thread.
+    private nonisolated let generation = OSAllocatedUnfairLock(initialState: 0)
 
     override init() {
         super.init()
@@ -34,7 +39,11 @@ final class StreamedVoicePlayer: NSObject {
     }
 
     func play(url: URL, headers: [String: String], completion: @escaping (Outcome) -> Void) {
-        finish(.stopped) // a new reply ends the one still playing
+        // A new reply ends the one still playing; stopping it first keeps the old
+        // stream's late errors from landing on the new one.
+        if self.completion != nil { player.stop() }
+        finish(.stopped)
+        generation.withLock { $0 += 1 }
         currentURL = url
         started = false
         self.completion = completion
@@ -107,8 +116,10 @@ extension StreamedVoicePlayer: AudioPlayerDelegate {
     }
 
     nonisolated func audioPlayerUnexpectedError(player: AudioPlayer, error: AudioPlayerError) {
+        // The error carries no entry id: tie it to the reply playing when it was raised.
+        let raisedFor = generation.withLock { $0 }
         Task { @MainActor in
-            guard self.completion != nil else { return }
+            guard self.completion != nil, raisedFor == self.generation.withLock({ $0 }) else { return }
             print("[StreamedVoice] Error: \(error.localizedDescription)")
             self.player.stop()
             self.finish(self.started ? .played : .failed)

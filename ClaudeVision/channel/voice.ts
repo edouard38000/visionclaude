@@ -27,8 +27,12 @@ const OUTPUT_FORMAT = 'mp3_44100_128'
 const MAX_CHARS = 2000
 /** How long a /voice/<id> URL stays valid if the phone never asks for it. */
 const PENDING_TTL_MS = 5 * 60_000
-/** How long to wait for ElevenLabs' response headers before trying the next model. */
-const CONNECT_TIMEOUT_MS = 10_000
+/**
+ * How long to wait for ElevenLabs' response headers before trying the next
+ * model. Both models together stay inside the phone's wait for first audio
+ * (StreamedVoicePlayer.startTimeout, 10 s), so the fallback model can still play.
+ */
+const CONNECT_TIMEOUT_MS = 4_000
 
 export function voiceEnabled(): boolean {
   return !!elevenLabsKey
@@ -67,8 +71,10 @@ export function prepareVoice(text: string): string | undefined {
  * Streams the audio of a prepared reply. Each id is used once, so a replayed
  * or repeated request never spends credits twice. Answers 404 for an unknown
  * or expired id and 502 (with `fallback: "device"`) when every model failed.
+ * `phoneGone` is the phone's request signal: once the phone hangs up, no
+ * further model is tried.
  */
-export async function streamVoice(id: string): Promise<Response> {
+export async function streamVoice(id: string, phoneGone?: AbortSignal): Promise<Response> {
   const p = pending.get(id)
   pending.delete(id)
   if (!p || p.expires < Date.now()) return Response.json({ error: 'unknown voice id' }, { status: 404 })
@@ -78,8 +84,11 @@ export async function streamVoice(id: string): Promise<Response> {
   const url = `${base}/v1/text-to-speech/${encodeURIComponent(voice)}/stream?output_format=${OUTPUT_FORMAT}`
 
   for (const model of voiceModels()) {
+    if (phoneGone?.aborted) break
     const abort = new AbortController()
     const timer = setTimeout(() => abort.abort(), CONNECT_TIMEOUT_MS)
+    const onGone = () => abort.abort()
+    phoneGone?.addEventListener('abort', onGone, { once: true })
     try {
       const resp = await fetch(url, {
         method: 'POST',
@@ -92,6 +101,8 @@ export async function streamVoice(id: string): Promise<Response> {
         signal: abort.signal,
       })
       clearTimeout(timer)
+      // A phone that hangs up from here on cancels the passed-through body instead.
+      phoneGone?.removeEventListener('abort', onGone)
       if (resp.ok && resp.body) {
         log(`🔊 Reply voice streaming (${model})`)
         // The upstream body is handed on as is: each chunk reaches the phone as
@@ -108,6 +119,7 @@ export async function streamVoice(id: string): Promise<Response> {
       await resp.body?.cancel()
     } catch (e) {
       clearTimeout(timer)
+      phoneGone?.removeEventListener('abort', onGone)
       log(`TTS error (${model}): ${e}`)
     }
   }

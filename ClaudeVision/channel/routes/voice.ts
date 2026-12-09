@@ -10,5 +10,5 @@ export const voiceRoute: Route = (req, url) => {
   if (req.method !== 'GET') return new Response('method not allowed', { status: 405 })
   const id = url.pathname.slice('/voice/'.length)
   if (!/^[0-9a-f-]{36}$/.test(id)) return new Response('bad', { status: 400 })
-  return streamVoice(id)
+  return streamVoice(id, req.signal)
 }
