@@ -2,7 +2,7 @@
 // conversation (ids, history, which Frames were already sent); a Brain only
 // turns one Utterance plus that history into reply text, running any tool
 // calls through the MCP manager. Adapters: Anthropic, and any OpenAI-compatible
-// endpoint (OpenAI, Gemini, Ollama, LM Studio); subscription CLIs plug in here.
+// endpoint (OpenAI, Gemini, Ollama, LM Studio), and the Codex and Gemini CLIs.
 import type { MCPManager } from "./mcp-manager.js";
 import type { ServerConfig, ToolCallResult } from "./types.js";
 import { AnthropicBrain } from "./brains/anthropic.js";
@@ -11,6 +11,7 @@ import {
   OpenAICompatibleBrain,
   openAISettings,
 } from "./brains/openai-compatible.js";
+import { CLI_FLAVOURS, CliBrain, cliSettings } from "./brains/cli.js";
 
 /** What the user said (and saw) in one turn. */
 export interface Utterance {
@@ -70,6 +71,13 @@ const BRAINS: Record<string, (deps: BrainDeps) => Brain> = {
         ),
     ])
   ),
+  ...Object.fromEntries(
+    Object.keys(CLI_FLAVOURS).map((name) => [
+      name,
+      (deps: BrainDeps) =>
+        new CliBrain(name, deps.mcpManager, deps.config, cliSettings(name, deps.env ?? process.env)),
+    ])
+  ),
 };
 
 /** The names BRAIN accepts. */
@@ -99,7 +107,7 @@ export function createBrain(name: string | undefined, deps: BrainDeps): Brain {
 // settings with its name as prefix (OLLAMA_MODEL, GEMINI_API_KEY, LMSTUDIO_BASE_URL,
 // OPENAI_COMPATIBLE_VISION...); BRAIN_* settings belong to BRAIN alone.
 
-const SETTING_SUFFIXES = ["MODEL", "BASE_URL", "API_KEY", "VISION", "TOOLS", "TIMEOUT_MS"];
+const SETTING_SUFFIXES = ["MODEL", "BASE_URL", "API_KEY", "VISION", "TOOLS", "TIMEOUT_MS", "COMMAND"];
 
 /** The environment Brain `name` reads its BRAIN_* settings from. */
 export function brainEnv(
@@ -193,14 +201,14 @@ export function createBrainSet(deps: BrainDeps): BrainSet {
       const own = brainEnv(name, env, primary);
       const brain = createBrain(name, { ...deps, env: own });
       const preset = OPENAI_PRESETS[name];
+      // A CLI Brain's model may be empty: the CLI then uses its own default.
+      const ownModel = preset ? own.BRAIN_MODEL! : CLI_FLAVOURS[name] ? own.BRAIN_MODEL || "" : undefined;
       // BRAIN may take its model from its own prefix (OLLAMA_MODEL) too.
-      if (primary && preset) deps.config.model = own.BRAIN_MODEL!;
+      if (primary && ownModel !== undefined) deps.config.model = ownModel;
       // BRAIN starts on config.model; another Brain on its own model.
       const model = primary
         ? deps.config.model
-        : preset
-          ? own.BRAIN_MODEL!
-          : env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL;
+        : ownModel ?? (env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL);
       const local = preset ? isLocalUrl(own.BRAIN_BASE_URL || preset.baseUrl) : false;
       offered.set(name, { brain, model, local });
     } catch (err) {

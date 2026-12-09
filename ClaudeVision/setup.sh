@@ -37,6 +37,7 @@ prompt_input() {
 
 prompt_confirm() {
     echo -ne "  ${LIGHT_ORANGE}▸${RESET} $1 ${DIM}[Y/n]${RESET} "
+    if [[ "$ASSUME_YES" == true ]]; then echo "y"; return 0; fi
     read -r REPLY
     case "$REPLY" in
         [nN][oO]|[nN]) return 1 ;;
@@ -366,6 +367,124 @@ configure_elevenlabs() {
     else
         print_dim "Skipped — the app will use Apple's built-in TTS"
         print_dim "You can add ElevenLabs later in the iOS app Settings → Voice"
+    fi
+}
+
+# ═══════════════════════════════════════════════════════════════════════
+# STEP 3b: Local Model with Ollama (Optional, ticket #29)
+# ═══════════════════════════════════════════════════════════════════════
+# Shared logic (model pick, .env, health check) is in server/src/ollama-setup.ts.
+# --dry-run prints what would be installed, pulled and written, and does none of it.
+run_or_show() {
+    if [[ "$DRY_RUN" == true ]]; then
+        print_dim "[dry run] would run: $*"
+    else
+        "$@"
+    fi
+}
+
+ollama_up() {
+    curl -fsS --max-time 2 http://localhost:11434/api/tags >/dev/null 2>&1
+}
+
+start_ollama() {
+    ollama_up && return 0
+    if [[ "$DRY_RUN" == true ]]; then
+        print_dim "[dry run] would start Ollama (open -a Ollama, else ollama serve)"
+        return 0
+    fi
+    open -a Ollama 2>/dev/null || (nohup ollama serve >/dev/null 2>&1 &)
+    local i
+    for i in $(seq 1 20); do
+        ollama_up && return 0
+        sleep 1
+    done
+    return 1
+}
+
+setup_ollama() {
+    print_step "Step 3b — Local Model with Ollama (Optional)"
+    echo ""
+    echo -e "  ${ORANGE}A model on this computer answers even without internet.${RESET}"
+    echo -e "  ${DIM}Free and private, slower than Claude. It downloads once, while online.${RESET}"
+    echo ""
+
+    if ! prompt_confirm "Set up a local model with Ollama?"; then
+        print_dim "Skipped — run ./setup.sh --ollama-only later to add it"
+        return 0
+    fi
+
+    local helper="$SCRIPT_DIR/server/src/ollama-setup.ts"
+    if ! command -v bun &>/dev/null; then
+        print_fail "Bun is needed for this step: ${CYAN}curl -fsSL https://bun.sh/install | bash${RESET}"
+        return 0
+    fi
+
+    # 1. Ollama itself (install command from ollama.com/download)
+    if command -v ollama &>/dev/null; then
+        print_ok "Ollama found: $(ollama --version 2>/dev/null | tail -1)"
+    else
+        print_warn "Ollama not installed"
+        print_info "Installer: ${CYAN}curl -fsSL https://ollama.com/install.sh | sh${RESET}"
+        if ! prompt_confirm "Install Ollama now?"; then
+            print_dim "Skipped — install it from https://ollama.com/download, then run ./setup.sh --ollama-only"
+            return 0
+        fi
+        run_or_show sh -c "curl -fsSL https://ollama.com/install.sh | sh"
+        if [[ "$DRY_RUN" != true ]] && ! command -v ollama &>/dev/null; then
+            print_fail "Ollama install failed. Install it from https://ollama.com/download"
+            return 0
+        fi
+    fi
+
+    # 2. The model that suits this machine
+    local pick_args=(pick)
+    [[ -n "$OLLAMA_RAM_GB" ]] && pick_args+=(--ram-gb "$OLLAMA_RAM_GB")
+    [[ -n "$OLLAMA_VRAM_GB" ]] && pick_args+=(--vram-gb "$OLLAMA_VRAM_GB")
+    local picked model why
+    if ! picked=$(bun "$helper" "${pick_args[@]}"); then
+        print_fail "Could not pick a model"
+        return 0
+    fi
+    model="${picked%%$'\t'*}"
+    why="${picked#*$'\t'}"
+    print_info "Suggested model: ${LIGHT_ORANGE}${model}${RESET} ${DIM}(${why})${RESET}"
+    if ! prompt_confirm "Use ${model}?"; then
+        echo -ne "  ${LIGHT_ORANGE}▸${RESET} Model to pull (a vision model, e.g. gemma4:e2b): "
+        read -r model
+        [[ -z "$model" ]] && { print_dim "Skipped"; return 0; }
+    fi
+
+    # 3. Running, then the one download
+    if ! start_ollama; then
+        print_fail "Ollama is not answering on localhost:11434. Open the Ollama app, then run ./setup.sh --ollama-only"
+        return 0
+    fi
+    print_info "Downloading ${model} (once; needs internet)..."
+    if ! run_or_show ollama pull "$model"; then
+        print_fail "ollama pull ${model} failed"
+        return 0
+    fi
+
+    # 4. server/.env: BRAIN_CHOICES gets ollama, OLLAMA_MODEL the model
+    if [[ "$DRY_RUN" == true ]]; then
+        print_dim "[dry run] server/.env would become:"
+        bun "$helper" env --file "$SCRIPT_DIR/server/.env" --model "$model" --dry-run | sed 's/^/      /'
+    else
+        bun "$helper" env --file "$SCRIPT_DIR/server/.env" --model "$model"
+        print_ok "server/.env: ollama added to BRAIN_CHOICES, OLLAMA_MODEL=${model}"
+    fi
+
+    # 5. Health check: reachable, pulled, vision, answers a picture
+    if [[ "$DRY_RUN" == true ]]; then
+        print_dim "[dry run] would check: bun server/src/ollama-setup.ts check --model ${model}"
+        return 0
+    fi
+    print_info "Checking ${model} answers a picture (the first answer loads it, give it a minute)..."
+    if bun "$helper" check --model "$model" | sed 's/^/    /'; then
+        print_ok "Local model ready — pick it in the app: Settings → Brain"
+    else
+        print_warn "Check failed. Rerun it with: bun server/src/ollama-setup.ts check --model ${model}"
     fi
 }
 
@@ -863,6 +982,31 @@ STARTEOF
 main() {
     SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+    local ollama_only=false
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --ollama-only) ollama_only=true ;;
+            --dry-run) DRY_RUN=true ;;
+            --yes) ASSUME_YES=true ;;
+            --ram-gb) OLLAMA_RAM_GB="$2"; shift ;;
+            --vram-gb) OLLAMA_VRAM_GB="$2"; shift ;;
+            -h|--help)
+                echo "Usage: ./setup.sh [--ollama-only] [--dry-run] [--yes] [--ram-gb N] [--vram-gb N]"
+                echo "  --ollama-only  only the local model step (install Ollama, pull a model, write server/.env)"
+                echo "  --dry-run      show what would be installed, pulled and written; change nothing"
+                echo "  --yes          accept every default"
+                echo "  --ram-gb N     pretend this much RAM (with --vram-gb, graphics memory) when picking the model"
+                exit 0 ;;
+            *) echo "Unknown option: $1 (see --help)"; exit 1 ;;
+        esac
+        shift
+    done
+
+    if [[ "$ollama_only" == true ]]; then
+        setup_ollama
+        exit 0
+    fi
+
     clear
     show_logo
     show_welcome
@@ -903,12 +1047,14 @@ main() {
     if [[ "$use_channel" == true ]]; then
         # Channel Mode: skip API key + gateway build, go straight to channel + iOS
         configure_elevenlabs
+        setup_ollama
         build_ios
         setup_channel_mode
     else
         # Gateway Mode: need API key + build server
         configure_api_key
         configure_elevenlabs
+        setup_ollama
         build_server
         build_ios
         create_start_script

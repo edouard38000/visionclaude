@@ -68,6 +68,8 @@ targets:
       - path: ClaudeVision/Glasses/Adapters/Simulated/SimulatedGlasses.swift
       - path: ClaudeVision/Glasses/Adapters/Simulated/Fixtures
         buildPhase: resources
+      # Brilliant Labs Halo (#19): codec and adapter, with a fake transport.
+      - path: ClaudeVision/Glasses/Adapters/Halo
       - path: ClaudeVision/Services/SpeechToText.swift
       - path: ClaudeVision/Services/UtteranceAudio.swift
     settings:
