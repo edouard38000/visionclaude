@@ -89,4 +89,53 @@ final class OwnerCheckTests: XCTestCase {
         XCTAssertTrue(decoded.enabled)
         XCTAssertEqual(decoded.threshold, OwnerVoiceConfig().threshold)
     }
+
+    // MARK: - Trimming the Utterance to its words
+
+    func testTrimsTheSilenceBeforeAndAfterTheWords() {
+        // 20 s of waiting, then words from 20.0 s to 21.0 s, at 100 samples/s.
+        let spans = [SpeechSpan(start: 20.0, duration: 0.4), SpeechSpan(start: 20.5, duration: 0.5)]
+        let range = OwnerCheck.speechSampleRange(spans: spans, pad: 0.3, sampleRate: 100, firstSample: 0, sampleCount: 2_300)
+        XCTAssertEqual(range, 1_970..<2_130)
+    }
+
+    func testTrimAccountsForAudioDroppedFromTheFront() {
+        // The buffer dropped the first 1,000 samples: index 0 is 10 s in.
+        let spans = [SpeechSpan(start: 20.0, duration: 1.0)]
+        let range = OwnerCheck.speechSampleRange(spans: spans, pad: 0, sampleRate: 100, firstSample: 1_000, sampleCount: 1_300)
+        XCTAssertEqual(range, 1_000..<1_100)
+    }
+
+    func testTrimIsClampedToTheAudio() {
+        let spans = [SpeechSpan(start: 0.1, duration: 2.0)]
+        let range = OwnerCheck.speechSampleRange(spans: spans, pad: 0.5, sampleRate: 100, firstSample: 0, sampleCount: 150)
+        XCTAssertEqual(range, 0..<150)
+    }
+
+    func testNoTrimWithoutUsableWordTimings() {
+        XCTAssertNil(OwnerCheck.speechSampleRange(spans: [], pad: 0.3, sampleRate: 100, firstSample: 0, sampleCount: 100))
+        XCTAssertNil(OwnerCheck.speechSampleRange(spans: [SpeechSpan(start: 0, duration: 0)], pad: 0.3,
+                                                   sampleRate: 100, firstSample: 0, sampleCount: 100))
+        // Words entirely before the kept audio.
+        XCTAssertNil(OwnerCheck.speechSampleRange(spans: [SpeechSpan(start: 1, duration: 1)], pad: 0,
+                                                   sampleRate: 100, firstSample: 1_000, sampleCount: 100))
+    }
+
+    // MARK: - Leaving silence out of the Voiceprint
+
+    func testEnrollmentSkipsSilentWindows() {
+        let loud = (0..<10).map { $0 % 2 == 0 ? Float(0.2) : -0.2 }
+        let quiet = [Float](repeating: 0.0005, count: 10)
+        let soft = [Float](repeating: 0.1, count: 10)
+        let samples = loud + quiet + soft
+        let windows = OwnerCheck.enrollmentWindows(sampleCount: samples.count, windowLength: 10)
+        XCTAssertEqual(OwnerCheck.voicedWindows(windows, in: samples), [0..<10, 20..<30])
+    }
+
+    func testEnrollmentOfOnlySilenceHasNoWindows() {
+        let silence = [Float](repeating: 0, count: 30)
+        let windows = OwnerCheck.enrollmentWindows(sampleCount: 30, windowLength: 10)
+        XCTAssertEqual(OwnerCheck.voicedWindows(windows, in: silence), [])
+        XCTAssertNil(OwnerCheck.enrollmentEmbedding(from: []))
+    }
 }

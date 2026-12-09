@@ -155,6 +155,8 @@ class SpeechManager: NSObject, ObservableObject {
     private var sessionCollectsAudio = false
     /// Bumped on every start/stop so late recognizer callbacks of an old session are ignored.
     private var listenGeneration = 0
+    /// Word timings of the latest recognition result, for trimming the Utterance audio.
+    private var speechSpans: [SpeechSpan] = []
     private let utteranceAudio = UtteranceAudioBuffer(maxSeconds: 30)
     // Voiceprint reading: recorded through the same session, route and tap as live use.
     private let voiceprintAudio = UtteranceAudioBuffer(maxSeconds: 45)
@@ -235,6 +237,7 @@ class SpeechManager: NSObject, ObservableObject {
         }
 
         utteranceAudio.reset()
+        speechSpans = []
         sessionCollectsAudio = collectsUtteranceAudio
         let audioBuffer = sessionCollectsAudio ? utteranceAudio : nil
         inputNode.installTap(onBus: 0, bufferSize: 4096, format: recordingFormat) { [weak self] buffer, _ in
@@ -252,6 +255,9 @@ class SpeechManager: NSObject, ObservableObject {
                 guard let self, generation == self.listenGeneration, self.isListening else { return }
                 if let result {
                     self.transcribedText = result.bestTranscription.formattedString
+                    self.speechSpans = result.bestTranscription.segments.map {
+                        SpeechSpan(start: $0.timestamp, duration: $0.duration)
+                    }
                     self.resetSilenceTimer()
                     if result.isFinal { self.handleFinalResult() }
                 }
@@ -298,7 +304,8 @@ class SpeechManager: NSObject, ObservableObject {
         let text = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         stopListening()
-        let audio = sessionCollectsAudio ? utteranceAudio.snapshot() : nil
+        var audio = sessionCollectsAudio ? utteranceAudio.snapshot() : nil
+        audio?.speech = speechSpans
         onSpeechPause?(text, audio)
     }
 
@@ -335,7 +342,9 @@ class SpeechManager: NSObject, ObservableObject {
             audioEngine.inputNode.removeTap(onBus: 0)
             isRecordingVoiceprint = false
         }
-        return voiceprintAudio.snapshot()
+        let audio = voiceprintAudio.snapshot()
+        voiceprintAudio.clear()
+        return audio
     }
 
     // MARK: - TTS

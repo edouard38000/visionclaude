@@ -58,6 +58,7 @@ class SessionViewModel: ObservableObject {
         didSet {
             ownerVoice.save()
             speechManager.collectsUtteranceAudio = ownerVoice.enabled
+            if ownerVoice.enabled && !oldValue.enabled { warmUpOwnerCheck() }
         }
     }
     @Published private(set) var voiceprint: Voiceprint? = VoiceprintStore.load()
@@ -80,6 +81,7 @@ class SessionViewModel: ObservableObject {
         self.ownerVoice = ownerVoice
         self.bridge = ClaudeBridge(config: config)
         speechManager.collectsUtteranceAudio = ownerVoice.enabled
+        if ownerVoice.enabled { warmUpOwnerCheck() }
         setupBindings()
         setupBridgeCallbacks()
         setupCodeDetection()
@@ -373,8 +375,7 @@ class SessionViewModel: ObservableObject {
         isCheckingOwner = true
         let verdict: OwnerCheck.Verdict
         do {
-            let samples = try audio?.samples16k() ?? []
-            if let embedding = try await OwnerVoiceEmbedder.shared.embed(samples) {
+            if let audio, let embedding = try await OwnerVoiceEmbedder.shared.embed(audio) {
                 verdict = OwnerCheck.verdict(utterance: embedding, voiceprint: voiceprint, threshold: ownerVoice.threshold)
             } else {
                 verdict = .invalid
@@ -395,13 +396,26 @@ class SessionViewModel: ObservableObject {
 
     /// Drops an Utterance without sending anything and goes back to listening.
     private func rejectUtterance(reason: String?) {
-        if let reason { errorMessage = reason }
         state = .idle
         if isConnected { startListening() }
+        // After startListening, which clears errorMessage, so the reason stays on screen.
+        if let reason { errorMessage = reason }
+    }
+
+    /// Loads the CAM++ model ahead of the first check (only once a Voiceprint exists,
+    /// so turning the switch on never starts a download by itself).
+    private func warmUpOwnerCheck() {
+        guard voiceprint != nil else { return }
+        Task { await OwnerVoiceEmbedder.shared.warmUp() }
     }
 
     /// Starts the ~30 s Voiceprint reading through the live mic path.
     func startVoiceprintRecording() {
+        // Never record Claude's own Reply voice into the Voiceprint.
+        guard !isProcessing, !speechManager.isSpeaking, state != .speaking, state != .thinking else {
+            voiceprintStatus = .failed("Wait until Claude has finished answering, then record")
+            return
+        }
         speechManager.stopListening()
         do {
             try speechManager.startVoiceprintRecording()
@@ -421,8 +435,7 @@ class SessionViewModel: ObservableObject {
         }
         voiceprintStatus = .processing
         do {
-            let samples = try audio.samples16k()
-            guard let embedding = try await OwnerVoiceEmbedder.shared.enroll(samples) else {
+            guard let embedding = try await OwnerVoiceEmbedder.shared.enroll(audio) else {
                 voiceprintStatus = .failed("Couldn't make a Voiceprint from that recording")
                 return
             }

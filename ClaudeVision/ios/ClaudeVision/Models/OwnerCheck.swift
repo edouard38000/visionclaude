@@ -51,6 +51,13 @@ struct OwnerVoiceConfig: Codable, Equatable {
     }
 }
 
+/// Where a recognised word sits in the Utterance's audio, in seconds from the
+/// start of listening (`SFTranscriptionSegment.timestamp` / `.duration`).
+struct SpeechSpan: Equatable, Sendable {
+    var start: Double
+    var duration: Double
+}
+
 enum OwnerCheck {
     enum Verdict: Equatable {
         case owner(score: Float)
@@ -95,6 +102,41 @@ enum OwnerCheck {
         let norm = sum.reduce(0) { $0 + $1 * $1 }.squareRoot()
         guard norm > 0, norm.isFinite else { return nil }
         return sum.map { $0 / norm }
+    }
+
+    /// The samples that hold the recognised words, padded by `pad` seconds on each
+    /// side, so the silence before and after speaking isn't embedded.
+    /// `firstSample` is the index (since listening started) of `samples[0]`.
+    /// Nil when there is no usable word timing; the caller then keeps all the audio.
+    static func speechSampleRange(spans: [SpeechSpan], pad: Double, sampleRate: Double,
+                                  firstSample: Int, sampleCount: Int) -> Range<Int>? {
+        let timed = spans.filter { $0.duration > 0 && $0.start >= 0 && $0.start.isFinite && $0.duration.isFinite }
+        guard sampleRate > 0, sampleCount > 0,
+              let start = timed.map(\.start).min(),
+              let end = timed.map({ $0.start + $0.duration }).max() else { return nil }
+        let lo = Int(((start - pad) * sampleRate).rounded(.down)) - firstSample
+        let hi = Int(((end + pad) * sampleRate).rounded(.up)) - firstSample
+        let clampedLo = max(0, lo), clampedHi = min(sampleCount, hi)
+        guard clampedLo < clampedHi else { return nil }
+        return clampedLo..<clampedHi
+    }
+
+    /// Root mean square level of some samples.
+    static func rms(_ samples: ArraySlice<Float>) -> Float {
+        guard !samples.isEmpty else { return 0 }
+        let sum = samples.reduce(Float(0)) { $0 + $1 * $1 }
+        return (sum / Float(samples.count)).squareRoot()
+    }
+
+    /// The enrollment windows with speech in them: a window is kept when its level
+    /// is at least `relativeFloor` of the loudest window's and above `absoluteFloor`
+    /// (about -50 dBFS), so pauses in the reading don't enter the Voiceprint.
+    static func voicedWindows(_ windows: [Range<Int>], in samples: [Float],
+                              relativeFloor: Float = 0.3, absoluteFloor: Float = 0.003) -> [Range<Int>] {
+        let levels = windows.map { rms(samples[$0.clamped(to: samples.indices)]) }
+        guard let loudest = levels.max() else { return [] }
+        let floor = max(absoluteFloor, relativeFloor * loudest)
+        return zip(windows, levels).filter { $0.1 >= floor }.map(\.0)
     }
 
     /// Splits enrollment audio into windows of `windowLength` samples, dropping a

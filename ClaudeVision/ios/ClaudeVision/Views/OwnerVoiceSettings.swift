@@ -60,7 +60,7 @@ struct OwnerVoiceSection: View {
         if session.ownerVoice.enabled && session.voiceprint == nil {
             return "Record your Voiceprint first: until then every spoken message is ignored."
         }
-        return "When on, only your voice reaches Claude. Each message is checked on the phone against your Voiceprint; anyone else's speech is dropped before it is sent. Typed messages are not checked."
+        return "When on, only your voice reaches Claude. Each message is checked on the phone against your Voiceprint; anyone else's speech is dropped before it is sent. Typed messages are not checked. Recording the Voiceprint the first time downloads the voice model (CAM++, from FluidInference/campplus-coreml on Hugging Face); your voice itself never leaves the phone."
     }
 
     private func icon(_ name: String, color: Color) -> some View {
