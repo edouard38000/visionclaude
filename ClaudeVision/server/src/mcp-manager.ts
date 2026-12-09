@@ -3,8 +3,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { readFile } from "fs/promises";
-import { homedir } from "os";
-import { join } from "path";
+import { claudeDesktopConfigPath } from "./platform.js";
 import { c } from "./console-theme.js";
 import type {
   MCPServerConfig,
@@ -66,13 +65,7 @@ export class MCPManager {
     const paths = [
       configPath,
       process.env.MCP_CONFIG_PATH,
-      join(
-        homedir(),
-        "Library",
-        "Application Support",
-        "Claude",
-        "claude_desktop_config.json"
-      ),
+      claudeDesktopConfigPath(),
     ].filter(Boolean) as string[];
 
     for (const path of paths) {

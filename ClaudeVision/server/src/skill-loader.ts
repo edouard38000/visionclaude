@@ -1,4 +1,5 @@
 import fs from "fs";
+import { homedir } from "os";
 import path from "path";
 import { c } from "./console-theme.js";
 
@@ -10,7 +11,8 @@ export interface Skill {
   filePath: string;
 }
 
-const HOME = process.env.HOME || "~";
+// homedir() also works on Windows, where HOME is usually unset (USERPROFILE is).
+const HOME = homedir();
 
 const SKILL_SEARCH_PATHS = [
   // ── VisionClaude's own skills ──

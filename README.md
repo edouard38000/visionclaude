@@ -45,7 +45,7 @@ iPhone/Glasses  ──→  Channel Plugin  ──→  Claude Code (Opus)
 
 | Requirement | How to Get It |
 |---|---|
-| macOS 13+ | You probably have this |
+| macOS 13+ (or Windows 10/11, [community-tested](#windows-community-tested)) | You probably have this |
 | Node.js 18+ | `brew install node` |
 | Bun | `curl -fsSL https://bun.sh/install \| bash` |
 | Xcode 15+ | Mac App Store |
@@ -112,6 +112,37 @@ Tap **Connect**. You should see a green status indicator — you're now talking 
 ### Step 5: Start Talking
 
 Point your camera at something and say *"What am I looking at?"* — Claude describes it. Say *"Email this to my team"* — Claude uses your email MCP tool. Every tool and skill in your Cowork session is available through voice.
+
+### Windows (community-tested)
+
+> **Community-tested.** The computer side (channel server + Claude Code, or the gateway) runs on Windows 10/11, but the maintainer tests on macOS only. Reports and fixes are welcome.
+
+The iOS app is still built with Xcode on a Mac; only the computer it talks to can be a Windows PC.
+
+**Setup.** In PowerShell, from the `ClaudeVision` folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+
+It does the same steps as `setup.sh` (dependencies through `winget`/npm, Bun, Claude Code, `.mcp.json`, optional gateway build and `start.ps1`).
+
+**Connect by Tailscale name or IP, not `.local`.** Windows doesn't answer `.local` names the way a Mac does, so give the phone your PC's [Tailscale](https://tailscale.com/download) address instead:
+
+1. Install Tailscale on the PC and on the iPhone, signed in to the same account.
+2. Find the PC's address with `tailscale ip -4` (a `100.x.y.z` IP) or use its Tailscale name (e.g. `my-pc` or `my-pc.tailnet-name.ts.net`).
+3. In the iOS app → Settings, set **Host** to that name or IP, **Port** `18790`, and paste the **Channel Token** from the dashboard.
+4. If Windows Firewall asks whether Bun may use the network, allow it.
+
+**What differs from macOS:**
+
+| Feature | Windows |
+|---|---|
+| Dashboard opens by itself | Yes (`start`); on Linux `xdg-open` |
+| "Send Setup Info" by iMessage | No: needs macOS Messages; copy the token and host by hand |
+| Gateway MCP servers | Read from `%APPDATA%\Claude\claude_desktop_config.json` |
+
+The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin1312/visionclaude) and [giovan-o](https://github.com/giovan-o/visionclaude) forks.
 
 ---
 
