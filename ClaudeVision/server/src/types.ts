@@ -17,6 +17,10 @@ export interface ChatResponse {
   text: string;
   tool_calls: ToolCallResult[];
   conversation_id: string;
+  /** Which Brain answered. */
+  brain: string;
+  /** Frames the Brain could not look at (a text-only model); absent when none. */
+  frames_skipped?: number;
 }
 
 // ── Config API ──

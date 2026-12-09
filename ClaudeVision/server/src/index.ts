@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { MCPManager } from "./mcp-manager.js";
-import { createBrain } from "./brain.js";
+import { createBrain, DEFAULT_BRAIN } from "./brain.js";
 import { ConversationStore } from "./conversation.js";
 import { SkillLoader } from "./skill-loader.js";
 import { gatewayAuth, rateLimiter, RequestQueue } from "./middleware.js";
@@ -37,6 +37,10 @@ TOOLS:
 - When the user asks you to do something that requires a tool (send email, check calendar, etc.), use the appropriate tool.
 - You can combine vision analysis with tool use (e.g., "read this business card and save the contact").`;
 
+function isAnthropic(brain: string | undefined): boolean {
+  return (brain || DEFAULT_BRAIN).trim().toLowerCase() === "anthropic";
+}
+
 async function main() {
   // ── Show Banner ──
   showBanner();
@@ -44,11 +48,14 @@ async function main() {
   const mcpManager = new MCPManager();
   const config: ServerConfig = {
     systemPrompt: DEFAULT_SYSTEM_PROMPT,
-    model: process.env.CLAUDE_MODEL || "claude-sonnet-4-20250514",
+    // An OpenAI-compatible Brain takes its model from BRAIN_MODEL; Anthropic from CLAUDE_MODEL.
+    model:
+      (isAnthropic(process.env.BRAIN) ? process.env.CLAUDE_MODEL : process.env.BRAIN_MODEL) ||
+      "claude-sonnet-4-20250514",
     maxTokens: 4096,
   };
 
-  // ── Brain (BRAIN in .env; Anthropic is the only one yet) ──
+  // ── Brain (BRAIN in .env: anthropic, openai, gemini, ollama, lmstudio, openai-compatible) ──
   // Chosen before anything starts, so an unknown name fails fast.
   const brain = createBrain(process.env.BRAIN, { mcpManager, config });
 

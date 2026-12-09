@@ -245,6 +245,29 @@ npm install && npm run build && npm start
 
 Gateway Mode auto-discovers MCP servers from your Claude Desktop config and skills from your local repos. It uses the Claude API directly instead of going through Claude Code.
 
+### Other Brains (Gateway Mode)
+
+The gateway can answer with any OpenAI-compatible model instead of Claude. Set `BRAIN` and `BRAIN_MODEL` in `ClaudeVision/server/.env`:
+
+| `BRAIN` | Base URL used | You must set |
+|---|---|---|
+| `anthropic` (default) | Anthropic API | `ANTHROPIC_API_KEY`; `CLAUDE_MODEL` is optional |
+| `openai` | `https://api.openai.com/v1` | `OPENAI_API_KEY`, `BRAIN_MODEL` (a model id from your OpenAI dashboard) |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai` | `GEMINI_API_KEY` (from Google AI Studio), `BRAIN_MODEL` (a Gemini model id) |
+| `ollama` | `http://localhost:11434/v1` | `BRAIN_MODEL`: a model you pulled with `ollama pull`; no key |
+| `lmstudio` | `http://localhost:1234/v1` | `BRAIN_MODEL`: the model id LM Studio shows; start its server first (`lms server start`); no key |
+| `openai-compatible` | yours | `BRAIN_BASE_URL` (ending in `/v1`), `BRAIN_MODEL`, and `BRAIN_API_KEY` if the server needs one |
+
+Optional for every OpenAI-compatible Brain:
+
+- `BRAIN_BASE_URL` points a preset somewhere else (Ollama on another computer, for example).
+- `BRAIN_API_KEY` replaces the preset's key variable.
+- `BRAIN_VISION=false` for a text-only model: Frames are not sent, and the reply carries `frames_skipped`.
+- `BRAIN_TOOLS=false` for a model without function calling: MCP tools are not offered.
+- `BRAIN_TIMEOUT_MS` (default 120000) limits one call.
+
+Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be reached or refuses, `/chat` answers `502` with `fallback: true`, so the app can try another Brain instead of going silent.
+
 ### Adding MCP Servers (Gateway Mode)
 
 Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
