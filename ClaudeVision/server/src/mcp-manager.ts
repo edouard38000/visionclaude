@@ -22,9 +22,11 @@ interface ConnectedServer {
 export class MCPManager {
   private servers = new Map<string, ConnectedServer>();
   private toolToServer = new Map<string, string>(); // toolName → serverName
+  private configs: Record<string, MCPServerConfig> = {};
 
   async initialize(configPath?: string): Promise<void> {
     const config = await this.loadConfig(configPath);
+    this.configs = config;
     const serverEntries = Object.entries(config);
 
     if (serverEntries.length === 0) {
@@ -56,6 +58,11 @@ export class MCPManager {
           ` Connected to ${this.servers.size}/${serverEntries.length} servers, discovered ${this.toolToServer.size} tools`
         )
     );
+  }
+
+  /** The MCP servers this gateway was configured with, for Brains that run their own MCP client. */
+  getServerConfigs(): Record<string, MCPServerConfig> {
+    return this.configs;
   }
 
   private async loadConfig(

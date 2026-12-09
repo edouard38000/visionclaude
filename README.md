@@ -247,7 +247,7 @@ Gateway Mode auto-discovers MCP servers from your Claude Desktop config and skil
 
 ### Other Brains (Gateway Mode)
 
-The gateway can answer with any OpenAI-compatible model instead of Claude. Set `BRAIN` and `BRAIN_MODEL` in `ClaudeVision/server/.env`:
+The gateway can answer with any OpenAI-compatible model instead of Claude, or with the Codex or Gemini CLI on your own subscription (below). Set `BRAIN` and `BRAIN_MODEL` in `ClaudeVision/server/.env`:
 
 | `BRAIN` | Base URL used | You must set |
 |---|---|---|
@@ -267,6 +267,24 @@ Optional for every OpenAI-compatible Brain:
 - `BRAIN_TIMEOUT_MS` (default 120000) limits one call.
 
 Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be reached or refuses, `/chat` answers `502` with `fallback: true`, so the app can try another Brain instead of going silent.
+
+#### Subscription CLI Brains: Codex and Gemini CLI
+
+With a ChatGPT plan or a Google AI plan you can answer with it instead of an API key: the gateway runs the vendor's own command-line tool, signed in to your account. Each answer counts against **your plan's usage limits**, like using the CLI yourself.
+
+| `BRAIN` | Runs | Your plan | Set up |
+|---|---|---|---|
+| `codex` | `codex exec --json` (Codex CLI) | ChatGPT (Plus, Pro, Business...) | `./scripts/setup-cli-brain.sh codex` (Mac) or `.\scripts\setup-cli-brain.ps1 codex` (Windows), from `ClaudeVision/server` |
+| `gemini-cli` | `gemini --output-format stream-json` (Gemini CLI) | Google AI plan with Gemini CLI | `./scripts/setup-cli-brain.sh gemini` or `.\scripts\setup-cli-brain.ps1 gemini` |
+
+The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and opens its sign-in; you finish the sign-in in your browser. Then set `BRAIN=codex` or `BRAIN=gemini-cli`, or add them to `BRAIN_CHOICES`.
+
+- One CLI run per Utterance. The next Utterance of the same conversation resumes the CLI's own session (`codex exec resume <id>`, `gemini --resume <id>`), so the CLI keeps the history.
+- Frames are written to temporary JPEG files, passed to the CLI (`-i` for Codex, an `@file` reference for Gemini) and deleted after the run.
+- The gateway's MCP servers are registered for each run (`-c mcp_servers...` for Codex; `.gemini/settings.json` in the run folder for Gemini, marked `trust` since nobody can approve a tool headless), so the CLI can use the same tools. `BRAIN_TOOLS=false` leaves them out.
+- `BRAIN_MODEL` (or `CODEX_MODEL`, `GEMINI_CLI_MODEL` for a choice) picks the CLI's model; empty uses the CLI's default. `BRAIN_COMMAND` points at the executable if it isn't on `PATH`. `BRAIN_TIMEOUT_MS` (default 180000) limits one run.
+- When the CLI is missing, signed out or out of plan limits, `/chat` answers `502` with `fallback: true`, and the error says how to sign in.
+- Google says Gemini CLI was replaced by Antigravity CLI for unpaid-tier and Google One users on 18 June 2026: check your plan still includes Gemini CLI.
 
 #### Several Brains, picked in the app
 
