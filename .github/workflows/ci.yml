@@ -2,6 +2,8 @@
 #
 # channel: the channel server's outside-interface tests (bun test), on the
 #   victus self-hosted runner.
+# gateway: the gateway's outside-interface tests (bun test, stub Anthropic
+#   API, no paid call), on victus too.
 # ios: XcodeGen project, app build and XCTest on a simulator, on the Mac
 #   self-hosted runner labelled `visionclaude`. Until that runner is
 #   registered this job stays queued.
@@ -36,6 +38,23 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install
         run: bun install --frozen-lockfile
+      - name: Test
+        run: bun test
+
+  gateway:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, victus]
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ClaudeVision/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bunx tsc --noEmit
       - name: Test
         run: bun test
 
