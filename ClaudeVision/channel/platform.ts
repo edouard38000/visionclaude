@@ -28,6 +28,8 @@ export function browserCommand(platform: NodeJS.Platform, url: string): string[]
   if (platform === 'darwin') return ['open', url]
   // `start` is a cmd built-in; the empty "" is the window title it would
   // otherwise take from a quoted URL.
+  // cmd also parses `&`, `|`, `^` in the URL: fine for the localhost dashboard
+  // URL this is used for, but escape them before passing anything else.
   if (platform === 'win32') return ['cmd', '/c', 'start', '', url]
   return ['xdg-open', url]
 }
