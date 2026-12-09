@@ -48,7 +48,7 @@ class SessionViewModel: ObservableObject {
         switch activeBrain {
         case .claudeCode: return isConnected
         case .gateway: return gatewayBrainOnline
-        case .phone: return false
+        case .phone: return phoneBrain.isReady
         }
     }
 
@@ -101,6 +101,8 @@ class SessionViewModel: ObservableObject {
 
     let bridge: ClaudeBridge
     let speechManager: SpeechManager
+    /// The phone-only Brain (#32), the last step of the fallback order.
+    let phoneBrain = PhoneBrainService()
     private let replyVoice: ReplyVoice
     private var cancellables = Set<AnyCancellable>()
     /// The one watcher for the current reply's end; a newer reply replaces it.
@@ -131,6 +133,9 @@ class SessionViewModel: ObservableObject {
             voiceId: config.elevenLabsVoiceId
         )
         watchActiveGlasses()
+        phoneBrain.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
 
         // Forward bridge connection state
         bridge.$isConnected
@@ -247,6 +252,14 @@ class SessionViewModel: ObservableObject {
         unreachableBrains = []
         activeBrain = config.brain
 
+        // Phone-only picked in Settings: nothing to connect to.
+        if config.brain == .phone {
+            bridge.disconnect()
+            await phoneBrain.refresh()
+            state = .idle
+            return
+        }
+
         // A gateway Brain was picked in Settings: REST to the gateway, no channel.
         if case .gateway = config.brain {
             bridge.disconnect()
@@ -339,9 +352,12 @@ class SessionViewModel: ObservableObject {
                 gatewayBrainOnline = false
                 bridge.isConnected = false
                 state = .idle
+                await phoneBrain.refresh()
                 transcript.append(TranscriptMessage(
                     role: .assistant,
-                    text: "No Brain can be reached. Phone-only answers are not built yet; check the computer and tap Connect."
+                    text: phoneBrain.isReady
+                        ? "No computer can be reached, so the phone answers."
+                        : "No Brain can be reached. Download the phone model in Settings, or check the computer and tap Connect."
                 ))
                 return nil
             }
@@ -699,6 +715,13 @@ class SessionViewModel: ObservableObject {
         let image = frame?.jpeg
         let source = frame?.source ?? glasses.channelSource
 
+        // Phone-only (#32): picked in Settings, or the channel is down and the phone can answer.
+        if config.brain == .phone || (bridge.mode == .channel && !bridge.isConnected && phoneBrain.isReady) {
+            await phoneReply(to: text, image: image)
+            isProcessing = false
+            return
+        }
+
         if bridge.mode == .channel {
             // Channel mode: send via WebSocket or HTTP upload
             if let imageData = image, imageData.count > 100_000 {
@@ -727,10 +750,35 @@ class SessionViewModel: ObservableObject {
                 state = .speaking
                 speechManager.speak(response.text)
                 observeSpeechCompletion()
+            } else if activeBrain == .phone, phoneBrain.isReady {
+                await phoneReply(to: text, image: image)
             } else {
                 state = .idle
             }
             isProcessing = false
+        }
+    }
+
+    /// One answer from the phone's own model (#32), spoken by the phone.
+    private func phoneReply(to text: String, image: Data?) async {
+        if activeBrain != .phone {
+            noteFallback(from: activeBrain, to: .phone)
+            activeBrain = .phone
+        }
+        do {
+            let reply = try await phoneBrain.answer(
+                question: text,
+                modeName: modeManager.activeMode.name,
+                modeContext: modeManager.activeMode.systemPrompt,
+                jpeg: image
+            )
+            transcript.append(TranscriptMessage(role: .assistant, text: reply))
+            state = .speaking
+            speechManager.speak(reply)
+            observeSpeechCompletion()
+        } catch {
+            errorMessage = error.localizedDescription
+            state = .idle
         }
     }
 
@@ -749,6 +797,7 @@ class SessionViewModel: ObservableObject {
     func resetConversation() async {
         transcript.removeAll()
         bridge.resetConversation()
+        phoneBrain.resetConversation()
         errorMessage = nil
     }
 }

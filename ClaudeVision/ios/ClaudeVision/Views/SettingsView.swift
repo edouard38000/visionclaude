@@ -25,6 +25,7 @@ struct SettingsView: View {
 
                 // -- Brain: which one answers, and the fallback order (#30) --
                 brainSection
+                PhoneBrainSection(phone: session.phoneBrain)
 
                 // -- Modes --
                 modesSection
@@ -112,7 +113,7 @@ struct SettingsView: View {
     /// Claude Code plus each Brain the gateway offers, plus the one picked even if
     /// the gateway isn't listing it right now.
     private var brainChoices: [BrainChoice] {
-        var choices: [BrainChoice] = [.claudeCode] + session.offeredBrains.map { .gateway($0.name) }
+        var choices: [BrainChoice] = [.claudeCode] + session.offeredBrains.map { .gateway($0.name) } + [.phone]
         if !choices.contains(config.brain) { choices.append(config.brain) }
         return choices
     }
@@ -178,7 +179,7 @@ struct SettingsView: View {
         } header: {
             Text("Brain")
         } footer: {
-            Text("Claude Code is the default. A Brain from the computer's gateway answers over REST. If the one picked can't be reached, the next in this order answers, and the main screen says so. Phone-only answers come later. Tap Connect to apply.")
+            Text("Claude Code is the default. A Brain from the computer's gateway answers over REST. If the one picked can't be reached, the next in this order answers, and the main screen says so. Phone-only, last, answers on the phone itself (below). Tap Connect to apply.")
         }
         .task { await session.refreshBrains() }
     }
