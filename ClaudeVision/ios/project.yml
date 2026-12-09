@@ -45,6 +45,7 @@ targets:
     sources:
       - ClaudeVisionTests
       - path: ClaudeVision/Models/VisionMode.swift
+      - path: ClaudeVision/Services/FramePrep.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
