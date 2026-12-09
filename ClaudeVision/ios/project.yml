@@ -10,7 +10,8 @@ packages:
     url: https://github.com/facebook/meta-wearables-dat-ios
     # Exact pin: 0.6.0 dropped StreamSession(streamSessionConfig:deviceSelector:)
     # (sessions come from DeviceSession.addStream) and 0.7.0 renamed StreamSession
-    # to Stream; RayBanManager.swift uses both. Ticket #17 moves to DAT 1.1.
+    # to Stream; Glasses/Adapters/Meta/MetaGlasses.swift uses both. Ticket #17
+    # moves to DAT 1.1.
     exactVersion: "0.5.0"
   # Owner-only listening (#10): CAM++ speaker embedder. Apache-2.0.
   FluidAudio:
@@ -59,6 +60,15 @@ targets:
       - path: ClaudeVision/Models/OwnerCheck.swift
       - path: ClaudeVision/Models/ClaudeConfig.swift
       - path: ClaudeVision/Models/FrameRequest.swift
+      # Glasses interface (#16): contract suite against the simulated glasses.
+      - path: ClaudeVision/Glasses/Glasses.swift
+      - path: ClaudeVision/Glasses/Look.swift
+      - path: ClaudeVision/Glasses/ReplyVoice.swift
+      - path: ClaudeVision/Glasses/Adapters/Simulated/SimulatedGlasses.swift
+      - path: ClaudeVision/Glasses/Adapters/Simulated/Fixtures
+        buildPhase: resources
+      - path: ClaudeVision/Services/SpeechToText.swift
+      - path: ClaudeVision/Services/UtteranceAudio.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

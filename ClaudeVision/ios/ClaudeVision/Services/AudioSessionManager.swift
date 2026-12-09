@@ -8,7 +8,7 @@ class AudioSessionManager {
         setupNotifications()
     }
 
-    /// Configure for voice chat with Bluetooth mic support (Meta Ray-Ban glasses)
+    /// Configure for voice chat with Bluetooth mic support (glasses that are a Bluetooth headset)
     func configureForVoiceChat() throws {
         let session = AVAudioSession.sharedInstance()
 
@@ -23,7 +23,7 @@ class AudioSessionManager {
         )
         try session.setActive(true)
 
-        // If Ray-Ban glasses are connected via Bluetooth, prefer their mic
+        // If glasses are connected via Bluetooth, prefer their mic
         routeToBluetoothMicIfAvailable()
     }
 
@@ -65,7 +65,7 @@ class AudioSessionManager {
             }
         }
 
-        // Also check for Ray-Ban by name as fallback
+        // Also check for known glasses headset names as fallback
         for input in availableInputs {
             if input.portName.lowercased().contains("ray-ban") || input.portName.lowercased().contains("meta") {
                 do {

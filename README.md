@@ -264,14 +264,41 @@ Restart the gateway after changes: `lsof -ti:18790 | xargs kill -9 && npm start`
 
 ---
 
-## Meta Ray-Ban Glasses
+## Supported glasses
+
+VisionClaude talks to every camera through one glasses interface (camera, mic, speaker), with one adapter per brand. Pick yours in Settings → **Glasses**; the app remembers the choice. Glasses with no speaker play Claude's voice on the phone.
+
+| Glasses | Status | Camera | Mic | Speaker | How |
+|---|---|---|---|---|---|
+| **iPhone camera** | Supported | Live video | Phone (or any Bluetooth headset) | Phone | AVFoundation |
+| **Meta** (Ray-Ban Meta, Oakley Meta, Meta Ray-Ban Display) | Supported | Live video | Glasses, as a Bluetooth headset | Glasses, as a Bluetooth headset | [Meta Wearables DAT](https://github.com/facebook/meta-wearables-dat-ios) (setup below) |
+| **Mentra Live** | Planned ([#18](https://github.com/edouard38000/visionclaude/issues/18)) | One photo per Look | Glasses (PCM over Bluetooth LE) | Glasses, as a Bluetooth headset | [MentraBluetoothSDK](https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios) (Apache-2.0) |
+| **Brilliant Labs Halo** | Planned ([#19](https://github.com/edouard38000/visionclaude/issues/19)) | One photo per Look (640x480) | Glasses (Bluetooth LE) | Glasses (bone conduction, over Bluetooth LE) | Halo's open BLE protocol (BSD-3) |
+| Simulated glasses | Debug builds only | Fixture photo | Fixture recording | Phone | For tests and trying the app without hardware |
+
+**Left out, and why.** These sell well but can't give their camera to an iPhone app today:
+
+| Glasses | Why not |
+|---|---|
+| Rokid Glasses | The iOS SDK (`RGCxrClient`, CXR-L) gives the mic but not the camera; the richer CXR-M SDK is Android-only and business-gated. Camera frames would need our own Android app on the glasses. |
+| Xiaomi AI Glasses | No public SDK; sold in mainland China only. |
+| Alibaba Quark / Qwen glasses | No public SDK; sold in mainland China only. |
+| RayNeo V3 / X3 Pro, XREAL One + Eye | SDKs are Android and Unity only. |
+| Snap Spectacles | The camera is reachable only inside a Lens; the phone kit is Bluetooth messaging. |
+| Solos AirGo Vision | SDK behind a paid ($1,999) programme with no public docs. |
+| Brilliant Labs Frame | Same protocol as Halo but no speaker; can reuse the Halo adapter later. |
+| Even Realities G1/G2, Vuzix Z100, Halliday | No camera. |
+
+Sources and full tables: [docs/research/glasses-market.md](docs/research/glasses-market.md) (which glasses sell, worldwide and US) and [docs/research/glasses-sdk.md](docs/research/glasses-sdk.md) (which an iPhone app can drive). Adding a brand means writing one adapter under `ClaudeVision/ios/ClaudeVision/Glasses/Adapters/` and listing it in `GlassesRegistry.swift`.
+
+### Meta glasses setup
 
 1. Install **Meta AI** app → pair glasses via Bluetooth
 2. **Developer Mode**: Meta AI → Settings → your glasses → Developer Mode → ON
 3. Restart glasses (hold button 15s to power off, press to power on)
 4. Register at [developers.meta.com](https://developers.meta.com): Create app → Wearables → iOS config (Team ID + Bundle ID `com.claudevision.app`) → create version → assign to release channel
 5. In VisionClaude: Settings → **Connect Glasses via Meta AI** → Approve
-6. Switch camera source to **Meta Ray-Ban**
+6. In Settings → **Glasses**, pick **Meta (Ray-Ban / Oakley)**
 
 The DAT SDK is included via SPM from [facebook/meta-wearables-dat-ios](https://github.com/facebook/meta-wearables-dat-ios).
 
@@ -324,7 +351,8 @@ ClaudeVision/
 │   └── skills/                 # Built-in skills
 ├── ios/                        # iOS app (Swift/SwiftUI)
 │   ├── Models/                 # Config, API types
-│   ├── Services/               # Camera, speech, Ray-Ban, bridge
+│   ├── Glasses/                # Glasses interface + one adapter per brand
+│   ├── Services/               # Speech, Frame prep, bridge
 │   ├── ViewModels/             # Session orchestrator
 │   └── Views/                  # UI (Apple HIG design)
 ├── setup.sh                    # Interactive installer

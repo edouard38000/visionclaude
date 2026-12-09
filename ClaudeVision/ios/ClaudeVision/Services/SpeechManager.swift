@@ -121,18 +121,17 @@ class AudioDataPlayer: NSObject, AVAudioPlayerDelegate {
 
 // MARK: - Speech Manager
 
+/// Speech in and out: speech-to-text (SpeechToText, from the iOS mic or the
+/// glasses' PCM) and the voice that speaks replies on the phone.
 @MainActor
-class SpeechManager: NSObject, ObservableObject {
-    // STT state
-    @Published var transcribedText: String = ""
-    @Published var isListening: Bool = false
+class SpeechManager: NSObject, ObservableObject, PhoneVoice {
+    // STT state (mirrored from SpeechToText)
+    @Published private(set) var transcribedText: String = ""
+    @Published private(set) var isListening: Bool = false
+    @Published private(set) var isRecordingVoiceprint = false
     @Published var isSpeaking: Bool = false
 
-    // STT
-    private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-    private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
-    private var recognitionTask: SFSpeechRecognitionTask?
-    private let audioEngine = AVAudioEngine()
+    let speechToText: SpeechToText
 
     // TTS — ElevenLabs (direct REST, no package)
     private var elevenLabsClient: ElevenLabsTTSClient?
@@ -141,30 +140,29 @@ class SpeechManager: NSObject, ObservableObject {
     // Fallback TTS — Apple (if no ElevenLabs key)
     private let appleSynthesizer = AVSpeechSynthesizer()
 
-    // Pause detection
-    private var silenceTimer: Timer?
-    private var pauseThreshold: TimeInterval = 1.5
+    /// The Reply voice playing on the glasses' own speaker, if any.
+    private var glassesPlayback: Task<Void, Never>?
+
     /// An Utterance ended: its text, and its mic audio when `collectsUtteranceAudio` is on.
-    var onSpeechPause: ((String, UtteranceAudio?) -> Void)?
+    var onSpeechPause: ((String, UtteranceAudio?) -> Void)? {
+        get { speechToText.onUtterance }
+        set { speechToText.onUtterance = newValue }
+    }
     var onSpeechFinished: (() -> Void)?
 
-    // Owner-only listening: the same tap that feeds speech-to-text also keeps the
-    // Utterance's audio for the owner check.
-    var collectsUtteranceAudio = false
-    /// Whether the current listening session's tap collects audio (fixed when it starts).
-    private var sessionCollectsAudio = false
-    /// Bumped on every start/stop so late recognizer callbacks of an old session are ignored.
-    private var listenGeneration = 0
-    /// Word timings of the latest recognition result, for trimming the Utterance audio.
-    private var speechSpans: [SpeechSpan] = []
-    private let utteranceAudio = UtteranceAudioBuffer(maxSeconds: 30)
-    // Voiceprint reading: recorded through the same session, route and tap as live use.
-    private let voiceprintAudio = UtteranceAudioBuffer(maxSeconds: 45)
-    @Published var isRecordingVoiceprint = false
+    /// Owner-only listening: keep each Utterance's audio for the owner check.
+    var collectsUtteranceAudio: Bool {
+        get { speechToText.collectsUtteranceAudio }
+        set { speechToText.collectsUtteranceAudio = newValue }
+    }
 
-    override init() {
+    init(speechToText: SpeechToText? = nil) {
+        self.speechToText = speechToText ?? SpeechToText()
         super.init()
         appleSynthesizer.delegate = self
+        self.speechToText.$transcribedText.assign(to: &$transcribedText)
+        self.speechToText.$isListening.assign(to: &$isListening)
+        self.speechToText.$isRecordingVoiceprint.assign(to: &$isRecordingVoiceprint)
     }
 
     // MARK: - Configuration
@@ -187,6 +185,10 @@ class SpeechManager: NSObject, ObservableObject {
         print("[Speech] Voice changed to: \(voice.name)")
     }
 
+    func setPauseThreshold(_ threshold: TimeInterval) {
+        speechToText.pauseThreshold = threshold
+    }
+
     // MARK: - Authorization
 
     func requestAuthorization() async -> Bool {
@@ -198,153 +200,40 @@ class SpeechManager: NSObject, ObservableObject {
         return status == .authorized
     }
 
-    // MARK: - STT (Apple Speech — on-device)
+    // MARK: - STT
 
-    func startListening() throws {
+    /// Listens on `mic`: the iOS audio route, or the glasses' own PCM stream.
+    func startListening(from mic: MicInput = .audioRoute) throws {
         // Stop any current speech first, then wait for audio session to settle
         if isSpeaking {
             stopSpeaking()
             // Give audio session time to transition before reconfiguring
             Thread.sleep(forTimeInterval: 0.15)
         }
-        stopListening()
-
-        // Reconfigure audio session for recording
+        speechToText.stopListening()
+        // Reconfigure audio session for recording (and the reply's route)
         try? AudioSessionManager.shared.configureForVoiceChat()
-
-        // Reset audio engine to pick up current route (iPhone mic vs Bluetooth)
-        audioEngine.reset()
-
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
-
-        if speechRecognizer?.supportsOnDeviceRecognition == true {
-            request.requiresOnDeviceRecognition = true
-        }
-
-        recognitionRequest = request
-
-        let inputNode = audioEngine.inputNode
-        // Use the node's ACTUAL output format — this adapts to whatever
-        // audio route is active (iPhone mic = 48kHz, Bluetooth HFP = 16kHz)
-        let recordingFormat = inputNode.outputFormat(forBus: 0)
-
-        // Guard against zero-channel format (happens during route transitions)
-        guard recordingFormat.channelCount > 0, recordingFormat.sampleRate > 0 else {
-            throw NSError(domain: "SpeechManager", code: -1,
-                         userInfo: [NSLocalizedDescriptionKey: "Audio input not ready — try again"])
-        }
-
-        utteranceAudio.reset()
-        speechSpans = []
-        sessionCollectsAudio = collectsUtteranceAudio
-        let audioBuffer = sessionCollectsAudio ? utteranceAudio : nil
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: recordingFormat) { [weak self] buffer, _ in
-            self?.recognitionRequest?.append(buffer)
-            audioBuffer?.append(buffer)
-        }
-
-        audioEngine.prepare()
-        try audioEngine.start()
-
-        listenGeneration += 1
-        let generation = listenGeneration
-        recognitionTask = speechRecognizer?.recognitionTask(with: request) { [weak self] result, error in
-            Task { @MainActor in
-                guard let self, generation == self.listenGeneration, self.isListening else { return }
-                if let result {
-                    self.transcribedText = result.bestTranscription.formattedString
-                    self.speechSpans = result.bestTranscription.segments.map {
-                        SpeechSpan(start: $0.timestamp, duration: $0.duration)
-                    }
-                    self.resetSilenceTimer()
-                    if result.isFinal { self.handleFinalResult() }
-                }
-                if error != nil { self.stopListening() }
-            }
-        }
-
-        isListening = true
-        transcribedText = ""
+        try speechToText.startListening(from: mic)
     }
 
     func stopListening() {
-        listenGeneration += 1
-        silenceTimer?.invalidate()
-        silenceTimer = nil
-        // The Voiceprint reading uses the same engine and tap: leave it running.
-        if !isRecordingVoiceprint {
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
-        }
-        recognitionRequest?.endAudio()
-        recognitionRequest = nil
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        isListening = false
-    }
-
-    private func resetSilenceTimer() {
-        silenceTimer?.invalidate()
-        silenceTimer = Timer.scheduledTimer(withTimeInterval: pauseThreshold, repeats: false) { [weak self] _ in
-            Task { @MainActor in self?.handleSpeechPause() }
-        }
-    }
-
-    private func handleSpeechPause() {
-        endUtterance()
-    }
-
-    private func handleFinalResult() {
-        endUtterance()
-    }
-
-    private func endUtterance() {
-        let text = transcribedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        stopListening()
-        var audio = sessionCollectsAudio ? utteranceAudio.snapshot() : nil
-        audio?.speech = speechSpans
-        onSpeechPause?(text, audio)
+        speechToText.stopListening()
     }
 
     // MARK: - Voiceprint recording (Owner-only listening)
 
     /// Records the owner's reading through the same audio session, route and
-    /// input tap as live listening, without speech-to-text.
-    func startVoiceprintRecording() throws {
+    /// input as live listening, without speech-to-text.
+    func startVoiceprintRecording(from mic: MicInput = .audioRoute) throws {
         if isSpeaking { stopSpeaking() }
-        stopListening()
+        speechToText.stopListening()
         try AudioSessionManager.shared.configureForVoiceChat()
-        audioEngine.reset()
-
-        let inputNode = audioEngine.inputNode
-        let recordingFormat = inputNode.outputFormat(forBus: 0)
-        guard recordingFormat.channelCount > 0, recordingFormat.sampleRate > 0 else {
-            throw NSError(domain: "SpeechManager", code: -1,
-                         userInfo: [NSLocalizedDescriptionKey: "Audio input not ready — try again"])
-        }
-        let buffer = voiceprintAudio
-        buffer.reset()
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: recordingFormat) { pcm, _ in
-            buffer.append(pcm)
-        }
-        audioEngine.prepare()
-        try audioEngine.start()
-        isRecordingVoiceprint = true
+        try speechToText.startVoiceprintRecording(from: mic)
     }
 
     /// Stops the reading and returns its audio.
     func stopVoiceprintRecording() -> UtteranceAudio {
-        if isRecordingVoiceprint {
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
-            isRecordingVoiceprint = false
-        }
-        let audio = voiceprintAudio.snapshot()
-        voiceprintAudio.clear()
-        return audio
+        speechToText.stopVoiceprintRecording()
     }
 
     // MARK: - TTS
@@ -360,6 +249,8 @@ class SpeechManager: NSObject, ObservableObject {
     }
 
     func stopSpeaking() {
+        glassesPlayback?.cancel()
+        glassesPlayback = nil
         StreamedVoicePlayer.shared.stop()
         AudioDataPlayer.shared.stop()
         appleSynthesizer.stopSpeaking(at: .immediate)
@@ -382,6 +273,28 @@ class SpeechManager: NSObject, ObservableObject {
                 self.speakWithApple(fallbackText)
             case .stopped:
                 break // stopSpeaking() or a newer reply owns isSpeaking
+            }
+        }
+    }
+
+    /// Plays the Reply voice on the glasses' own speaker (`play`), as the
+    /// current speech; speaks `fallbackText` on the phone if it fails.
+    /// `stopSpeaking()` cancels it.
+    func playOnGlasses(fallbackText: String, _ play: @escaping @MainActor () async throws -> Void) {
+        stopSpeaking()
+        isSpeaking = true
+        glassesPlayback = Task { @MainActor [weak self] in
+            do {
+                try await play()
+                guard !Task.isCancelled else { return }
+                print("[Speech] Reply voice finished on the glasses")
+                self?.glassesPlayback = nil
+                self?.isSpeaking = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                print("[Speech] Glasses speaker failed (\(error.localizedDescription)), using the phone's own voice")
+                self?.glassesPlayback = nil
+                self?.speakWithApple(fallbackText)
             }
         }
     }
@@ -421,10 +334,6 @@ class SpeechManager: NSObject, ObservableObject {
         }
 
         appleSynthesizer.speak(utterance)
-    }
-
-    func setPauseThreshold(_ threshold: TimeInterval) {
-        pauseThreshold = threshold
     }
 }
 

@@ -8,41 +8,59 @@
 
 /* Begin PBXBuildFile section */
 		01C1AB77CE2A82666CF91FBD /* AudioStreaming in Frameworks */ = {isa = PBXBuildFile; productRef = DE5AA143D6CED997A436D5E5 /* AudioStreaming */; };
+		095DBFECD41623ADEAC42EA0 /* MetaGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B0FD55AED0D6CBF6E02F6A /* MetaGlasses.swift */; };
 		0B0D43D05DD7AA9061DBBC52 /* MWDATCore in Frameworks */ = {isa = PBXBuildFile; productRef = 56D471E4C1D0316E974B9E9D /* MWDATCore */; };
+		0C854DB31A123A373B5D1F1E /* utterance.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1BEA63521F1ADE17331A33FB /* utterance.wav */; };
 		0FD47120379F5FCB5775E953 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
+		138B7955F62D3365CFD56C73 /* SimulatedGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */; };
+		14A8E81B30E91ACA78C86AD4 /* PhoneCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = B415131C5D2A0C87415710B1 /* PhoneCamera.swift */; };
 		1A238EAD9D1126CF37177585 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
+		1B4A08F17A7D69248363C726 /* Glasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551C67DFABF48BB8EF347022 /* Glasses.swift */; };
+		22C4464FD8DF9324818DD0CE /* MetaGlassesSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B3E95C77EEA2156912A3C9 /* MetaGlassesSettings.swift */; };
+		237E11A8037385DA00C90C6B /* SpeechToText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */; };
 		25A8B74F9507C6E8039685DE /* SessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57FAB5518FCC84C79B8DCA9A /* SessionViewModel.swift */; };
 		26DF4D6AB4300A244E2F9993 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = F89EE55D2F5EFD824C5EAAA1 /* MWDATCamera */; };
 		29D7A33AFF39AA551D660D78 /* FrameRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE080C05028993A884986DC0 /* FrameRequestTests.swift */; };
 		2B16B14BDA0A1CF77B512438 /* VisionModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */; };
-		2F08588A0FA5377BED01C1DB /* FrameSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 704D8A46187AD105F8BE0E3F /* FrameSource.swift */; };
 		3FDF7F0AAA360B8773806769 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6CC34BA60D99796648D08667 /* Preview Assets.xcassets */; };
 		469CFAAD6292414FB1833B6F /* ModeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97A69C4B33A208E5B740199 /* ModeManager.swift */; };
 		49F885263ADA01142955F3E5 /* FrameRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05436DD491AEC88766D7A6B /* FrameRequest.swift */; };
-		513C996089182BCDA9EC21E6 /* CameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6399D29511D56878F01F5204 /* CameraManager.swift */; };
+		549EE9746B13D0F4FCDBD811 /* GlassesContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD3B5C224A4E844E1EA364E /* GlassesContractTests.swift */; };
+		5DD7DB7F44807CDA1FEB3239 /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7986E7BD4881FA7A76F7FBD9 /* Look.swift */; };
 		5EDB67BE47CF5921477551EE /* OwnerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */; };
 		6012CFFEE378552524979ADD /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
 		6405C8BC1770E52F7FF48717 /* SpeechManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */; };
 		724F434A533F1D7D63507D0A /* ClaudeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F3069E25AC77AD72DFEB548 /* ClaudeBridge.swift */; };
-		7B9EB5C35AA99FFC8E91F8B2 /* RayBanManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0160BE25F91F5DE8B717653 /* RayBanManager.swift */; };
+		7AD7223982FDA5C064BC48F1 /* ReplyVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */; };
 		7DB7A1AABCB903ED450EE33C /* FrameRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05436DD491AEC88766D7A6B /* FrameRequest.swift */; };
 		813350DBBD4E2EBA68DD25DB /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
 		83375B61622FFB28135BDCA2 /* TranscriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */; };
 		856B82DACC849A0DC24A9525 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B5455D3CE56E037F92BB98 /* SettingsView.swift */; };
 		889A6BF86A4BD282B45DF82A /* OwnerVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 640C7467A8BA40FBD11E6BB2 /* OwnerVoice.swift */; };
+		89658DF92FD8E2A155D40953 /* utterance.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1BEA63521F1ADE17331A33FB /* utterance.wav */; };
 		93FFEB466EE30C76CB38732E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5F8AA23E7B6922ACB9BDD28E /* Assets.xcassets */; };
 		95E4B95F9EF6DC5CB78C8148 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1533204F4B0090BB686560D /* AudioSessionManager.swift */; };
 		98363E750004AD195EEF95DE /* VisionMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B211DB3670DC6B1096A7F0 /* VisionMode.swift */; };
 		9864E1522823865D7292FA82 /* ClaudeVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */; };
 		9A4D2F42AFA923803CFFC112 /* ClaudeConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */; };
+		9EEFDF204F8F93F6C8D55755 /* Glasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551C67DFABF48BB8EF347022 /* Glasses.swift */; };
 		A2C392605B594915241F310C /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485A5E24F72ECE1BCAB326AD /* ChatModels.swift */; };
 		AC4C0EE9143D775D31468CA8 /* OwnerVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B1EAE782C451CB0C7697476 /* OwnerVoiceSettings.swift */; };
+		B3BC2EEA3331A6A01F58BDAB /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7986E7BD4881FA7A76F7FBD9 /* Look.swift */; };
+		BA3C1E21165A0558DE62D160 /* UtteranceAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */; };
+		C2F766CAF4636948FCAF5736 /* SpeechToText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */; };
 		C7D9F412F3607F657FC2F90A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D88A83F09D5107BD2F91B6 /* ContentView.swift */; };
 		D25EB9812E15B0B2D21F8FAB /* StreamedVoicePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501F723033A42FF7F76B6515 /* StreamedVoicePlayer.swift */; };
+		DA480787087980BC1628D6C1 /* look.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CCC90812F83B3BB9104D5B59 /* look.jpg */; };
+		E33DA2D0D8045376EE5BD931 /* GlassesRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359CF44FB519049B6554F2CA /* GlassesRegistry.swift */; };
+		E5D27C0503E1D4EA71E161B2 /* SimulatedGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */; };
 		E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */; };
+		E78052A5EF6871F71AD5E987 /* look.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CCC90812F83B3BB9104D5B59 /* look.jpg */; };
+		E79BC30133950D8E58E285F0 /* ReplyVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */; };
 		E879366ACD1ABFC67F520778 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E2E77D1A0BC8CF34A94493CF /* FluidAudio */; };
 		F2EB989E6E65670342A55DA5 /* VisionMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B211DB3670DC6B1096A7F0 /* VisionMode.swift */; };
 		F33B15A1EB1585C396234EDB /* FramePrepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */; };
+		F86FC912C26AED8518A89EF8 /* UtteranceAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */; };
 		FF31E92BD120BD538CFF9683 /* OwnerCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -50,33 +68,43 @@
 		04B5455D3CE56E037F92BB98 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerCheck.swift; sourceTree = "<group>"; };
 		0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConfig.swift; sourceTree = "<group>"; };
+		1BEA63521F1ADE17331A33FB /* utterance.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = utterance.wav; sourceTree = "<group>"; };
 		20EB52B9291E6350B23F0344 /* FramePrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePrep.swift; sourceTree = "<group>"; };
+		27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UtteranceAudio.swift; sourceTree = "<group>"; };
+		359CF44FB519049B6554F2CA /* GlassesRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassesRegistry.swift; sourceTree = "<group>"; };
+		39B3E95C77EEA2156912A3C9 /* MetaGlassesSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetaGlassesSettings.swift; sourceTree = "<group>"; };
 		3B1EAE782C451CB0C7697476 /* OwnerVoiceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerVoiceSettings.swift; sourceTree = "<group>"; };
 		3F3069E25AC77AD72DFEB548 /* ClaudeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeBridge.swift; sourceTree = "<group>"; };
 		43B211DB3670DC6B1096A7F0 /* VisionMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionMode.swift; sourceTree = "<group>"; };
 		485A5E24F72ECE1BCAB326AD /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
 		501F723033A42FF7F76B6515 /* StreamedVoicePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamedVoicePlayer.swift; sourceTree = "<group>"; };
+		551C67DFABF48BB8EF347022 /* Glasses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glasses.swift; sourceTree = "<group>"; };
 		57FAB5518FCC84C79B8DCA9A /* SessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionViewModel.swift; sourceTree = "<group>"; };
 		5F8AA23E7B6922ACB9BDD28E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		6399D29511D56878F01F5204 /* CameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraManager.swift; sourceTree = "<group>"; };
 		640C7467A8BA40FBD11E6BB2 /* OwnerVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerVoice.swift; sourceTree = "<group>"; };
 		69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerCheckTests.swift; sourceTree = "<group>"; };
 		6CC34BA60D99796648D08667 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
-		704D8A46187AD105F8BE0E3F /* FrameSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameSource.swift; sourceTree = "<group>"; };
+		7986E7BD4881FA7A76F7FBD9 /* Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
 		8206037DFED6213BCCDF3719 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		92D88A83F09D5107BD2F91B6 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechToText.swift; sourceTree = "<group>"; };
 		98E55A0878E3210165D23655 /* ClaudeVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatedGlasses.swift; sourceTree = "<group>"; };
 		AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionModeTests.swift; sourceTree = "<group>"; };
 		B05436DD491AEC88766D7A6B /* FrameRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRequest.swift; sourceTree = "<group>"; };
+		B415131C5D2A0C87415710B1 /* PhoneCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCamera.swift; sourceTree = "<group>"; };
 		B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConfigTests.swift; sourceTree = "<group>"; };
 		BDF4813DB1EA59FA54AD0EE2 /* ClaudeVisionTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ClaudeVisionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyVoice.swift; sourceTree = "<group>"; };
+		C4B0FD55AED0D6CBF6E02F6A /* MetaGlasses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetaGlasses.swift; sourceTree = "<group>"; };
+		CCC90812F83B3BB9104D5B59 /* look.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = look.jpg; sourceTree = "<group>"; };
 		D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptView.swift; sourceTree = "<group>"; };
 		D1533204F4B0090BB686560D /* AudioSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionManager.swift; sourceTree = "<group>"; };
 		D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeVisionApp.swift; sourceTree = "<group>"; };
 		DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePrepTests.swift; sourceTree = "<group>"; };
+		DDD3B5C224A4E844E1EA364E /* GlassesContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassesContractTests.swift; sourceTree = "<group>"; };
 		ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechManager.swift; sourceTree = "<group>"; };
 		EE080C05028993A884986DC0 /* FrameRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRequestTests.swift; sourceTree = "<group>"; };
-		F0160BE25F91F5DE8B717653 /* RayBanManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RayBanManager.swift; sourceTree = "<group>"; };
 		F97A69C4B33A208E5B740199 /* ModeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -108,6 +136,14 @@
 			path = Models;
 			sourceTree = "<group>";
 		};
+		1AA35FF8C093CA391F0975A4 /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				B415131C5D2A0C87415710B1 /* PhoneCamera.swift */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
 		1AC8D3445CECE9610F600843 = {
 			isa = PBXGroup;
 			children = (
@@ -117,12 +153,43 @@
 			);
 			sourceTree = "<group>";
 		};
+		1BF9DE2E8982258A5BA6E6D9 /* Meta */ = {
+			isa = PBXGroup;
+			children = (
+				C4B0FD55AED0D6CBF6E02F6A /* MetaGlasses.swift */,
+				39B3E95C77EEA2156912A3C9 /* MetaGlassesSettings.swift */,
+			);
+			path = Meta;
+			sourceTree = "<group>";
+		};
+		6C846397DCBE42CFC96765A2 /* Simulated */ = {
+			isa = PBXGroup;
+			children = (
+				AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */,
+				95E6D3A0E88961AC40AF2773 /* Fixtures */,
+			);
+			path = Simulated;
+			sourceTree = "<group>";
+		};
+		7A436601C5DA87133B33EE45 /* Glasses */ = {
+			isa = PBXGroup;
+			children = (
+				551C67DFABF48BB8EF347022 /* Glasses.swift */,
+				359CF44FB519049B6554F2CA /* GlassesRegistry.swift */,
+				7986E7BD4881FA7A76F7FBD9 /* Look.swift */,
+				C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */,
+				AC857FC070628A4A35B3917E /* Adapters */,
+			);
+			path = Glasses;
+			sourceTree = "<group>";
+		};
 		7FE32B659D8FF7CA79664C71 /* ClaudeVisionTests */ = {
 			isa = PBXGroup;
 			children = (
 				B8FD4DF40DB01595539B651F /* ClaudeConfigTests.swift */,
 				DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */,
 				EE080C05028993A884986DC0 /* FrameRequestTests.swift */,
+				DDD3B5C224A4E844E1EA364E /* GlassesContractTests.swift */,
 				69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */,
 				AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */,
 			);
@@ -138,6 +205,15 @@
 				D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		95E6D3A0E88961AC40AF2773 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				CCC90812F83B3BB9104D5B59 /* look.jpg */,
+				1BEA63521F1ADE17331A33FB /* utterance.wav */,
+			);
+			path = Fixtures;
 			sourceTree = "<group>";
 		};
 		9C4E27CA92ADAE4EF85CCFDD /* ViewModels */ = {
@@ -157,18 +233,27 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		AC857FC070628A4A35B3917E /* Adapters */ = {
+			isa = PBXGroup;
+			children = (
+				1BF9DE2E8982258A5BA6E6D9 /* Meta */,
+				1AA35FF8C093CA391F0975A4 /* Phone */,
+				6C846397DCBE42CFC96765A2 /* Simulated */,
+			);
+			path = Adapters;
+			sourceTree = "<group>";
+		};
 		BCA54CF6CF615CFD7E8C7D4D /* Services */ = {
 			isa = PBXGroup;
 			children = (
 				D1533204F4B0090BB686560D /* AudioSessionManager.swift */,
-				6399D29511D56878F01F5204 /* CameraManager.swift */,
 				3F3069E25AC77AD72DFEB548 /* ClaudeBridge.swift */,
 				20EB52B9291E6350B23F0344 /* FramePrep.swift */,
-				704D8A46187AD105F8BE0E3F /* FrameSource.swift */,
 				640C7467A8BA40FBD11E6BB2 /* OwnerVoice.swift */,
-				F0160BE25F91F5DE8B717653 /* RayBanManager.swift */,
 				ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */,
+				954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */,
 				501F723033A42FF7F76B6515 /* StreamedVoicePlayer.swift */,
+				27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -187,6 +272,7 @@
 				5F8AA23E7B6922ACB9BDD28E /* Assets.xcassets */,
 				D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */,
 				8206037DFED6213BCCDF3719 /* Info.plist */,
+				7A436601C5DA87133B33EE45 /* Glasses */,
 				0874139E64E32E93EA1F8905 /* Models */,
 				CC8DB6193D768868734D8483 /* Preview Content */,
 				BCA54CF6CF615CFD7E8C7D4D /* Services */,
@@ -227,6 +313,7 @@
 			buildConfigurationList = E21F82EF9E04F927DA2FB1DA /* Build configuration list for PBXNativeTarget "ClaudeVisionTests" */;
 			buildPhases = (
 				16F000A3D6337BA87A34A14F /* Sources */,
+				3A26C2B51F304B84E63E7B34 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -282,12 +369,23 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		3A26C2B51F304B84E63E7B34 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA480787087980BC1628D6C1 /* look.jpg in Resources */,
+				89658DF92FD8E2A155D40953 /* utterance.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5D924432B9626EA5F32286BC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				93FFEB466EE30C76CB38732E /* Assets.xcassets in Resources */,
 				3FDF7F0AAA360B8773806769 /* Preview Assets.xcassets in Resources */,
+				E78052A5EF6871F71AD5E987 /* look.jpg in Resources */,
+				0C854DB31A123A373B5D1F1E /* utterance.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,8 +402,15 @@
 				F33B15A1EB1585C396234EDB /* FramePrepTests.swift in Sources */,
 				49F885263ADA01142955F3E5 /* FrameRequest.swift in Sources */,
 				29D7A33AFF39AA551D660D78 /* FrameRequestTests.swift in Sources */,
+				1B4A08F17A7D69248363C726 /* Glasses.swift in Sources */,
+				549EE9746B13D0F4FCDBD811 /* GlassesContractTests.swift in Sources */,
+				B3BC2EEA3331A6A01F58BDAB /* Look.swift in Sources */,
 				E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */,
 				FF31E92BD120BD538CFF9683 /* OwnerCheckTests.swift in Sources */,
+				7AD7223982FDA5C064BC48F1 /* ReplyVoice.swift in Sources */,
+				138B7955F62D3365CFD56C73 /* SimulatedGlasses.swift in Sources */,
+				C2F766CAF4636948FCAF5736 /* SpeechToText.swift in Sources */,
+				F86FC912C26AED8518A89EF8 /* UtteranceAudio.swift in Sources */,
 				F2EB989E6E65670342A55DA5 /* VisionMode.swift in Sources */,
 				2B16B14BDA0A1CF77B512438 /* VisionModeTests.swift in Sources */,
 			);
@@ -316,7 +421,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				95E4B95F9EF6DC5CB78C8148 /* AudioSessionManager.swift in Sources */,
-				513C996089182BCDA9EC21E6 /* CameraManager.swift in Sources */,
 				A2C392605B594915241F310C /* ChatModels.swift in Sources */,
 				724F434A533F1D7D63507D0A /* ClaudeBridge.swift in Sources */,
 				1A238EAD9D1126CF37177585 /* ClaudeConfig.swift in Sources */,
@@ -324,17 +428,25 @@
 				C7D9F412F3607F657FC2F90A /* ContentView.swift in Sources */,
 				813350DBBD4E2EBA68DD25DB /* FramePrep.swift in Sources */,
 				7DB7A1AABCB903ED450EE33C /* FrameRequest.swift in Sources */,
-				2F08588A0FA5377BED01C1DB /* FrameSource.swift in Sources */,
+				9EEFDF204F8F93F6C8D55755 /* Glasses.swift in Sources */,
+				E33DA2D0D8045376EE5BD931 /* GlassesRegistry.swift in Sources */,
+				5DD7DB7F44807CDA1FEB3239 /* Look.swift in Sources */,
+				095DBFECD41623ADEAC42EA0 /* MetaGlasses.swift in Sources */,
+				22C4464FD8DF9324818DD0CE /* MetaGlassesSettings.swift in Sources */,
 				469CFAAD6292414FB1833B6F /* ModeManager.swift in Sources */,
 				5EDB67BE47CF5921477551EE /* OwnerCheck.swift in Sources */,
 				889A6BF86A4BD282B45DF82A /* OwnerVoice.swift in Sources */,
 				AC4C0EE9143D775D31468CA8 /* OwnerVoiceSettings.swift in Sources */,
-				7B9EB5C35AA99FFC8E91F8B2 /* RayBanManager.swift in Sources */,
+				14A8E81B30E91ACA78C86AD4 /* PhoneCamera.swift in Sources */,
+				E79BC30133950D8E58E285F0 /* ReplyVoice.swift in Sources */,
 				25A8B74F9507C6E8039685DE /* SessionViewModel.swift in Sources */,
 				856B82DACC849A0DC24A9525 /* SettingsView.swift in Sources */,
+				E5D27C0503E1D4EA71E161B2 /* SimulatedGlasses.swift in Sources */,
 				6405C8BC1770E52F7FF48717 /* SpeechManager.swift in Sources */,
+				237E11A8037385DA00C90C6B /* SpeechToText.swift in Sources */,
 				D25EB9812E15B0B2D21F8FAB /* StreamedVoicePlayer.swift in Sources */,
 				83375B61622FFB28135BDCA2 /* TranscriptView.swift in Sources */,
+				BA3C1E21165A0558DE62D160 /* UtteranceAudio.swift in Sources */,
 				98363E750004AD195EEF95DE /* VisionMode.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

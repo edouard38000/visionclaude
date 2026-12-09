@@ -120,13 +120,9 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView(
                 config: $viewModel.config,
-                activeFrameSource: $viewModel.activeFrameSource,
                 isConnected: viewModel.isConnected,
-                frameSourceStatus: viewModel.frameSourceStatus,
-                rayBanManager: viewModel.rayBanManager,
                 modeManager: viewModel.modeManager,
                 onConnect: { Task { await viewModel.connect() } },
-                onConnectGlasses: { Task { await viewModel.connectGlasses() } },
                 session: viewModel
             )
         }
@@ -157,22 +153,24 @@ struct ContentView: View {
 
     @ViewBuilder
     private var cameraLayer: some View {
-        if viewModel.activeFrameSource == .iPhone {
-            CameraPreviewView(session: viewModel.cameraManager.captureSession)
-        } else {
+        switch viewModel.glasses.preview {
+        case .captureSession(let session):
+            CameraPreviewView(session: session)
+        case .images:
             ZStack {
-                RayBanVideoView(rayBanManager: viewModel.rayBanManager)
+                GlassesVideoView(glasses: viewModel.glasses)
+                    .id(viewModel.activeGlassesID)
 
-                if viewModel.rayBanFrame == nil {
+                if !viewModel.hasPreviewImage {
                     Color.black
                     VStack(spacing: 16) {
-                        Image(systemName: "eyeglasses")
+                        Image(systemName: viewModel.glasses.icon)
                             .font(.system(size: 52, weight: .thin))
                             .foregroundStyle(.linearGradient(
                                 colors: [.anthropicOrange.opacity(0.6), .anthropicOrange.opacity(0.2)],
                                 startPoint: .top, endPoint: .bottom
                             ))
-                        if viewModel.frameSourceStatus.isConnected {
+                        if viewModel.glassesStatus.isConnected {
                             ProgressView()
                                 .tint(.anthropicOrange)
                                 .scaleEffect(1.1)
@@ -180,7 +178,7 @@ struct ContentView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text(viewModel.frameSourceStatus.label)
+                            Text(viewModel.glassesStatus.label)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -316,9 +314,9 @@ struct ContentView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(viewModel.isConnected ? .white : .white.opacity(0.5))
 
-                Image(systemName: viewModel.activeFrameSource.icon)
+                Image(systemName: viewModel.glasses.icon)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(frameSourceColor)
+                    .foregroundStyle(glassesStatusColor)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -561,14 +559,14 @@ struct ContentView: View {
             // Source toggle
             Button {
                 triggerHaptic(.light)
-                viewModel.activeFrameSource = viewModel.activeFrameSource == .iPhone ? .rayBan : .iPhone
+                viewModel.toggleGlasses()
             } label: {
                 VStack(spacing: 4) {
-                    Image(systemName: viewModel.activeFrameSource.icon)
+                    Image(systemName: viewModel.glasses.icon)
                         .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(frameSourceColor)
+                        .foregroundStyle(glassesStatusColor)
                         .contentTransition(.symbolEffect(.replace))
-                    Text(viewModel.activeFrameSource == .iPhone ? "iPhone" : "Glasses")
+                    Text(viewModel.glasses.capabilities.isWearable ? "Glasses" : "iPhone")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.white.opacity(0.65))
                 }
@@ -635,8 +633,8 @@ struct ContentView: View {
         }
     }
 
-    private var frameSourceColor: Color {
-        switch viewModel.frameSourceStatus {
+    private var glassesStatusColor: Color {
+        switch viewModel.glassesStatus {
         case .connected: return .green
         case .connecting: return .yellow
         case .error: return .red
@@ -684,26 +682,27 @@ struct CameraPreviewView: UIViewRepresentable {
     }
 }
 
-// MARK: - Ray-Ban Video Feed (high-performance UIImageView renderer)
+// MARK: - Glasses video feed (high-performance UIImageView renderer)
 
-struct RayBanVideoView: UIViewRepresentable {
-    let rayBanManager: RayBanManager
+/// Shows the glasses' newest preview image, read on every display refresh.
+struct GlassesVideoView: UIViewRepresentable {
+    let glasses: any Glasses
 
-    func makeUIView(context: Context) -> RayBanVideoUIView {
-        let view = RayBanVideoUIView()
-        view.manager = rayBanManager
+    func makeUIView(context: Context) -> GlassesVideoUIView {
+        let view = GlassesVideoUIView()
+        view.glasses = glasses
         return view
     }
 
-    func updateUIView(_ uiView: RayBanVideoUIView, context: Context) {
-        // Manager reference stays the same — frames push via observation
+    func updateUIView(_ uiView: GlassesVideoUIView, context: Context) {
+        uiView.glasses = glasses
     }
 
-    class RayBanVideoUIView: UIView {
+    class GlassesVideoUIView: UIView {
         private let imageView = UIImageView()
         private var displayLink: CADisplayLink?
-        weak var manager: RayBanManager? {
-            didSet { startDisplayLink() }
+        weak var glasses: (any Glasses)? {
+            didSet { if displayLink == nil { startDisplayLink() } }
         }
 
         override init(frame: CGRect) {
@@ -731,10 +730,10 @@ struct RayBanVideoView: UIViewRepresentable {
         }
 
         @objc private func updateFrame() {
-            guard let manager else { return }
-            // Read latestImage directly — UIKit image view swap is near-zero cost
+            guard let glasses else { return }
+            // Read the newest image directly — UIKit image view swap is near-zero cost
             Task { @MainActor in
-                if let image = manager.latestImage {
+                if let image = glasses.latestPreviewImage {
                     self.imageView.image = image
                 }
             }

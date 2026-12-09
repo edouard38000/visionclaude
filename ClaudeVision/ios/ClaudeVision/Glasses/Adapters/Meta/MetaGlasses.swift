@@ -1,21 +1,89 @@
 import Foundation
+import AVFoundation
 import Combine
+import SwiftUI
 import UIKit
 import MWDATCore
 import MWDATCamera
 
+/// Meta glasses (Ray-Ban Meta, Oakley Meta, Meta Ray-Ban Display) on Meta's
+/// Wearables Device Access Toolkit (DAT): live video from the glasses, mic
+/// (HFP) and speaker through the iOS Bluetooth audio route.
 @MainActor
-class RayBanManager: NSObject, ObservableObject, FrameSource {
+final class MetaGlasses: NSObject, ObservableObject, Glasses {
 
-    // MARK: - FrameSource Protocol
+    // MARK: - Glasses
 
-    @Published var latestFrame: Data?
+    let id = "meta"
+    let displayName = "Meta (Ray-Ban / Oakley)"
+    let icon = "eyeglasses"
+    /// The channel server's name for glasses Frames.
+    let channelSource = "rayban"
+    let capabilities = GlassesCapabilities(
+        camera: .liveVideo, mic: .iosAudioRoute, speaker: .iosAudioRoute,
+        maxPhotoSize: CGSize(width: 1280, height: 720), isWearable: true
+    )
+
     @Published var latestImage: UIImage?
     @Published private(set) var isRunning: Bool = false
-    @Published private(set) var connectionStatus: FrameSourceStatus = .disconnected
+    @Published private(set) var connectionStatus: GlassesStatus = .disconnected
     @Published var frameCount: Int = 0
 
-    let sourceType: FrameSourceType = .rayBan
+    var status: GlassesStatus { connectionStatus }
+    var statusPublisher: AnyPublisher<GlassesStatus, Never> { $connectionStatus.eraseToAnyPublisher() }
+    var preview: GlassesPreview { .images }
+    var latestPreviewImage: UIImage? { latestImage }
+    var previewImagePublisher: AnyPublisher<UIImage?, Never> { $latestImage.eraseToAnyPublisher() }
+
+    /// The newest stream frame, full size.
+    func look() async throws -> UIImage {
+        guard let latestImage else { throw GlassesError.noFrame }
+        return latestImage
+    }
+
+    /// The mic is the glasses' HFP headset: route iOS input to it, and again
+    /// after DAT has set up streaming, which may reset the audio route.
+    func didBecomeActive(settings: GlassesSettings) {
+        try? AudioSessionManager.shared.configureForVoiceChat()
+        for delay in [0.5, 1.5, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                AudioSessionManager.shared.routeToBluetoothMicIfAvailable()
+            }
+        }
+    }
+
+    func settingsSection(accent: Color) -> AnyView? {
+        AnyView(MetaGlassesSettingsSection(meta: self, accentColor: accent))
+    }
+
+    // MARK: - SDK setup (called by the registry at launch)
+
+    static func configureSDK() {
+        do {
+            try Wearables.configure()
+            print("[App] DAT SDK configured")
+        } catch {
+            print("[App] DAT SDK configuration failed: \(error)")
+        }
+    }
+
+    /// Handles the Meta AI app's callback after registration or a permission
+    /// prompt. False when the URL isn't a DAT callback.
+    static func handleOpenURL(_ url: URL) -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.queryItems?.contains(where: { $0.name == "metaWearablesAction" }) == true
+        else { return false }
+        print("[App] Received DAT SDK callback: \(url)")
+        Task {
+            do {
+                _ = try await Wearables.shared.handleUrl(url)
+                print("[App] DAT SDK URL handled successfully")
+            } catch {
+                print("[App] DAT SDK URL error: \(error)")
+            }
+        }
+        return true
+    }
 
     // MARK: - State
 
@@ -33,17 +101,9 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
     private var deviceMonitorTask: Task<Void, Never>?
     private var registrationTask: Task<Void, Never>?
 
-    private var frameInterval: TimeInterval = 1.0
-    private var jpegQuality: CGFloat = 0.5
-    private var longEdge: Int = FramePrep.placeholderLongEdge
-    private var lastCaptureTime: Date = .distantPast
-
-    // MARK: - Configuration
-
-    func configure(frameInterval: TimeInterval = 1.0, jpegQuality: CGFloat = 0.5, longEdge: Int = FramePrep.placeholderLongEdge) {
-        self.frameInterval = frameInterval
-        self.jpegQuality = jpegQuality
-        self.longEdge = longEdge
+    override init() {
+        super.init()
+        startMonitoringRegistration()
     }
 
     // MARK: - Registration (MUST complete before streaming)
@@ -56,14 +116,14 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
                 case .registered:
                     self.registrationState = "registered"
                     self.isRegistered = true
-                    print("[RayBan] Registration complete")
+                    print("[Meta] Registration complete")
                 case .registering:
                     self.registrationState = "registering"
-                    print("[RayBan] Registration in progress...")
+                    print("[Meta] Registration in progress...")
                 case .available, .unavailable:
                     self.registrationState = "unregistered"
                     self.isRegistered = false
-                    print("[RayBan] Not registered")
+                    print("[Meta] Not registered")
                 @unknown default:
                     break
                 }
@@ -87,21 +147,21 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
 
     func register() async {
         guard !isRegistered else {
-            print("[RayBan] Already registered")
+            print("[Meta] Already registered")
             return
         }
 
         do {
-            print("[RayBan] Starting registration with Meta AI...")
+            print("[Meta] Starting registration with Meta AI...")
             connectionStatus = .connecting
             try await Wearables.shared.startRegistration()
         } catch {
-            print("[RayBan] Registration error: \(error)")
+            print("[Meta] Registration error: \(error)")
             connectionStatus = .error("Registration failed: \(error.localizedDescription)")
         }
     }
 
-    // MARK: - FrameSource Implementation
+    // MARK: - Stream
 
     func start() throws {
         guard !isRunning else { return }
@@ -114,14 +174,14 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
         }
 
         guard isRegistered else {
-            print("[RayBan] Not registered (state: \(currentState)) — starting registration first")
+            print("[Meta] Not registered (state: \(currentState)) — starting registration first")
             connectionStatus = .error("Tap 'Connect Glasses' in Settings to register with Meta AI first")
             Task { await register() }
             return
         }
 
         connectionStatus = .connecting
-        print("[RayBan] Starting stream session...")
+        print("[Meta] Starting stream session...")
 
         let wearables = Wearables.shared
         let selector = AutoDeviceSelector(wearables: wearables)
@@ -142,10 +202,10 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
                 self.hasActiveDevice = device != nil
                 if device != nil {
                     self.glassesName = "Ray-Ban Meta"
-                    print("[RayBan] Device active")
+                    print("[Meta] Device active")
                 } else {
                     self.glassesName = "No Device"
-                    print("[RayBan] No active device")
+                    print("[Meta] No active device")
                 }
             }
         }
@@ -154,7 +214,7 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
         stateToken = session.statePublisher.listen { [weak self] (state: StreamSessionState) in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                print("[RayBan] State: \(state)")
+                print("[Meta] State: \(state)")
                 switch state {
                 case .streaming:
                     self.isRunning = true
@@ -183,19 +243,9 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
 
                 guard let uiImage = videoFrame.makeUIImage() else { return }
 
-                // Always update preview
+                // Preview, and the newest frame for a Look (prepped then).
                 self.latestImage = uiImage
                 self.frameCount += 1
-
-                // Throttle JPEG for Claude
-                let now = Date()
-                if now.timeIntervalSince(self.lastCaptureTime) >= self.frameInterval {
-                    self.lastCaptureTime = now
-                    if let jpegData = FramePrep.jpeg(from: uiImage, longEdge: self.longEdge, jpegQuality: Double(self.jpegQuality)) {
-                        self.latestFrame = jpegData
-                        print("[RayBan] Captured JPEG frame (\(jpegData.count) bytes)")
-                    }
-                }
             }
         }
 
@@ -204,7 +254,7 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let msg = self.formatError(error)
-                print("[RayBan] Error: \(msg)")
+                print("[Meta] Error: \(msg)")
                 self.connectionStatus = .error(msg)
             }
         }
@@ -213,33 +263,33 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
         Task {
             do {
                 let wearables = Wearables.shared
-                print("[RayBan] Checking camera permission...")
+                print("[Meta] Checking camera permission...")
                 let status = try await wearables.checkPermissionStatus(.camera)
-                print("[RayBan] Camera permission status: \(status)")
+                print("[Meta] Camera permission status: \(status)")
                 if status == .granted {
-                    print("[RayBan] Camera permission already granted — starting session")
+                    print("[Meta] Camera permission already granted — starting session")
                     await session.start()
-                    print("[RayBan] Session start() returned, state: \(session.state)")
+                    print("[Meta] Session start() returned, state: \(session.state)")
                     return
                 }
 
-                print("[RayBan] Requesting camera permission (will open Meta AI)...")
+                print("[Meta] Requesting camera permission (will open Meta AI)...")
                 let result = try await wearables.requestPermission(.camera)
-                print("[RayBan] Permission result: \(result)")
+                print("[Meta] Permission result: \(result)")
                 if result == .granted {
-                    print("[RayBan] Camera permission granted — starting session")
+                    print("[Meta] Camera permission granted — starting session")
                     await session.start()
-                    print("[RayBan] Session start() returned, state: \(session.state)")
+                    print("[Meta] Session start() returned, state: \(session.state)")
                 } else {
-                    print("[RayBan] Camera permission denied by user")
+                    print("[Meta] Camera permission denied by user")
                     self.connectionStatus = .error("Camera permission denied. Grant in Meta AI app.")
                 }
             } catch {
-                print("[RayBan] Permission error: \(error)")
+                print("[Meta] Permission error: \(error)")
                 // Try starting anyway — Developer Mode may bypass permissions
-                print("[RayBan] Attempting session start despite permission error...")
+                print("[Meta] Attempting session start despite permission error...")
                 await session.start()
-                print("[RayBan] Fallback session start() returned, state: \(session.state)")
+                print("[Meta] Fallback session start() returned, state: \(session.state)")
             }
         }
     }
@@ -255,14 +305,9 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
         deviceSelector = nil
         isRunning = false
         connectionStatus = .disconnected
-        latestFrame = nil
         latestImage = nil
         glassesName = "Not Connected"
         hasActiveDevice = false
-    }
-
-    func consumeFrame() -> Data? {
-        return latestFrame
     }
 
     func cleanup() {
