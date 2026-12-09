@@ -60,6 +60,8 @@ targets:
       - path: ClaudeVision/Models/OwnerCheck.swift
       - path: ClaudeVision/Models/ClaudeConfig.swift
       - path: ClaudeVision/Models/FrameRequest.swift
+      # Brain picker and fallback (#30)
+      - path: ClaudeVision/Models/BrainRouter.swift
       # Glasses interface (#16): contract suite against the simulated glasses.
       - path: ClaudeVision/Glasses/Glasses.swift
       - path: ClaudeVision/Glasses/Look.swift

@@ -161,7 +161,9 @@ test("/health reports ok and the MCP server's tools", async () => {
 
 test("/config reads and updates the model, and /chat uses it", async () => {
   const before = await (await fetch(`${base}/config`)).json();
-  expect(Object.keys(before).sort()).toEqual(["maxTokens", "model", "systemPrompt"]);
+  expect(Object.keys(before).sort()).toEqual(["brain", "brains", "maxTokens", "model", "systemPrompt"]);
+  expect(before.brain).toBe("anthropic");
+  expect(before.brains).toEqual([{ name: "anthropic", vision: true, tools: true, local: false }]);
   expect(before.model).toBe(MODEL);
   expect(before.maxTokens).toBe(4096);
   expect(before.systemPrompt).toContain("AI vision assistant");

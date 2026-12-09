@@ -76,15 +76,137 @@ const BRAINS: Record<string, (deps: BrainDeps) => Brain> = {
 export const BRAIN_NAMES = Object.keys(BRAINS);
 
 export const DEFAULT_BRAIN = "anthropic";
+export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-4-20250514";
+
+function key(name: string | undefined): string {
+  return (name || DEFAULT_BRAIN).trim().toLowerCase();
+}
 
 /** The Brain named `name` (the `BRAIN` setting); throws on an unknown name. */
 export function createBrain(name: string | undefined, deps: BrainDeps): Brain {
-  const key = (name || DEFAULT_BRAIN).trim().toLowerCase();
-  const make = BRAINS[key];
+  const make = BRAINS[key(name)];
   if (!make) {
     throw new Error(
       `Unknown BRAIN "${name}". Known Brains: ${Object.keys(BRAINS).join(", ")}`
     );
   }
   return make(deps);
+}
+
+// ── Several Brains offered at once (ticket #30) ──
+// BRAIN is the one that answers first. BRAIN_CHOICES (comma list) adds others the
+// app may switch to or fall back on. A Brain other than BRAIN reads its own
+// settings with its name as prefix (OLLAMA_MODEL, GEMINI_API_KEY, LMSTUDIO_BASE_URL,
+// OPENAI_COMPATIBLE_VISION...); BRAIN_* settings belong to BRAIN alone.
+
+const SETTING_SUFFIXES = ["MODEL", "BASE_URL", "API_KEY", "VISION", "TOOLS", "TIMEOUT_MS"];
+
+/** The environment Brain `name` reads its BRAIN_* settings from. */
+export function brainEnv(
+  name: string,
+  env: Record<string, string | undefined>,
+  primary: boolean
+): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = { ...env };
+  const prefix = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  for (const suffix of SETTING_SUFFIXES) {
+    const own = env[`${prefix}_${suffix}`];
+    if (!primary) out[`BRAIN_${suffix}`] = own;
+    else if (!out[`BRAIN_${suffix}`] && own) out[`BRAIN_${suffix}`] = own;
+  }
+  return out;
+}
+
+/** What the app is told about one offered Brain. */
+export interface BrainInfo extends BrainCapabilities {
+  name: string;
+  /** Runs on this computer (works without internet). */
+  local: boolean;
+}
+
+interface Offered {
+  brain: Brain;
+  model: string;
+  local: boolean;
+}
+
+function isLocalUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host) || host.endsWith(".local");
+  } catch {
+    return false;
+  }
+}
+
+/** The Brains this gateway offers, and the one answering now. */
+export class BrainSet {
+  private active: string;
+
+  constructor(
+    private offered: Map<string, Offered>,
+    first: string,
+    private config: ServerConfig
+  ) {
+    if (!offered.has(first)) throw new Error(`BrainSet: "${first}" is not offered`);
+    this.active = first;
+  }
+
+  get current(): Brain {
+    return this.offered.get(this.active)!.brain;
+  }
+
+  list(): BrainInfo[] {
+    return [...this.offered.entries()].map(([name, o]) => ({
+      name,
+      vision: o.brain.capabilities.vision,
+      tools: o.brain.capabilities.tools,
+      local: o.local,
+    }));
+  }
+
+  /** Makes `name` answer from the next reply on, with its own model. */
+  use(name: string): void {
+    const k = key(name);
+    const o = this.offered.get(k);
+    if (!o) {
+      throw new Error(`Brain "${name}" is not offered. Offered: ${[...this.offered.keys()].join(", ")}`);
+    }
+    if (k !== this.active) this.config.model = o.model;
+    this.active = k;
+  }
+}
+
+/**
+ * The Brains named by BRAIN and BRAIN_CHOICES. BRAIN must be complete (startup
+ * fails otherwise); a choice whose settings are missing is left out with a warning.
+ */
+export function createBrainSet(deps: BrainDeps): BrainSet {
+  const env = deps.env ?? process.env;
+  const first = key(env.BRAIN);
+  const names = [first, ...(env.BRAIN_CHOICES ?? "").split(",").map((n: string) => n.trim().toLowerCase()).filter(Boolean)];
+  const offered = new Map<string, Offered>();
+  for (const name of names) {
+    if (offered.has(name)) continue;
+    const primary = name === first;
+    try {
+      const own = brainEnv(name, env, primary);
+      const brain = createBrain(name, { ...deps, env: own });
+      const preset = OPENAI_PRESETS[name];
+      // BRAIN may take its model from its own prefix (OLLAMA_MODEL) too.
+      if (primary && preset) deps.config.model = own.BRAIN_MODEL!;
+      // BRAIN starts on config.model; another Brain on its own model.
+      const model = primary
+        ? deps.config.model
+        : preset
+          ? own.BRAIN_MODEL!
+          : env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL;
+      const local = preset ? isLocalUrl(own.BRAIN_BASE_URL || preset.baseUrl) : false;
+      offered.set(name, { brain, model, local });
+    } catch (err) {
+      if (primary) throw err;
+      console.warn(`[Brains] ${name} left out: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+  return new BrainSet(offered, first, deps.config);
 }

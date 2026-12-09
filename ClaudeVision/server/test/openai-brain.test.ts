@@ -118,7 +118,7 @@ beforeAll(async () => {
   baseEnv = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (v === undefined) continue;
-    if (/^(ANTHROPIC_|OPENAI_|GEMINI_|BRAIN)/.test(k) || k === "GATEWAY_API_KEY") continue;
+    if (/^(ANTHROPIC_|OPENAI_|GEMINI_|OLLAMA_|LMSTUDIO_|BRAIN)/.test(k) || k === "GATEWAY_API_KEY") continue;
     baseEnv[k] = v;
   }
   Object.assign(baseEnv, {
@@ -250,4 +250,58 @@ test("presets: OpenAI sends max_completion_tokens; a missing key or model stops 
   const noModel = await startupFailure({ BRAIN: "ollama", BRAIN_MODEL: "" });
   expect(noModel.code).toBe(1);
   expect(noModel.stderr).toContain("BRAIN=ollama needs BRAIN_MODEL");
+});
+
+test("BRAIN_CHOICES: /config lists the offered Brains and switches the answering one", async () => {
+  const multi = await startGateway({
+    BRAIN_CHOICES: "ollama, gemini, lmstudio",
+    OLLAMA_BASE_URL: `http://127.0.0.1:${stub.port}/v1`,
+    OLLAMA_MODEL: "local-model",
+    OLLAMA_VISION: "false",
+    // gemini has no key and lmstudio no model: both are left out, startup goes on.
+  });
+  const config = async () => (await fetch(`${multi}/config`)).json();
+  const post = async (body: Json) => {
+    const res = await fetch(`${multi}/config`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+
+  const before = await config();
+  expect(before.brain).toBe("openai-compatible");
+  expect(before.model).toBe(MODEL);
+  expect(before.brains).toEqual([
+    { name: "openai-compatible", vision: true, tools: true, local: true },
+    { name: "ollama", vision: false, tools: true, local: true },
+  ]);
+
+  const switched = await post({ brain: "Ollama" });
+  expect(switched.status).toBe(200);
+  expect(switched.body.updated).toEqual(["brain"]);
+  expect(switched.body.config.brain).toBe("ollama");
+  expect(switched.body.config.model).toBe("local-model");
+
+  const { body } = await chat(multi, { text: "who answers?", images: [FRAME] });
+  expect(body.brain).toBe("ollama");
+  expect(body.frames_skipped).toBe(1);
+  expect(requests[0].model).toBe("local-model");
+  // The answering Brain's own key, not BRAIN_API_KEY, which belongs to BRAIN.
+  expect(authHeaders[0]).toBeNull();
+
+  const refused = await post({ brain: "gemini" });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error).toContain("not offered");
+  expect((await config()).brain).toBe("ollama");
+
+  await post({ brain: "openai-compatible" });
+  expect(await config()).toEqual(before);
+
+  // BRAIN may also be set up under its own name.
+  const own = await startGateway({ BRAIN: "ollama", BRAIN_MODEL: "", BRAIN_BASE_URL: "", OLLAMA_MODEL: "own-model", OLLAMA_BASE_URL: `http://127.0.0.1:${stub.port}/v1` });
+  requests.length = 0;
+  await chat(own, { text: "hi" });
+  expect(requests[0].model).toBe("own-model");
 });

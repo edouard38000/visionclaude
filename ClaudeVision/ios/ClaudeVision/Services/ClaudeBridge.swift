@@ -244,6 +244,30 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
         return chatResponse
     }
 
+    /// The gateway's Brains and the one answering now (#30).
+    func fetchGatewayConfig() async throws -> GatewayConfig {
+        var request = URLRequest(url: config.configURL)
+        request.timeoutInterval = 5
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw ClaudeBridgeError.serverError(statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0, message: String(data: data, encoding: .utf8) ?? "")
+        }
+        return try JSONDecoder().decode(GatewayConfig.self, from: data)
+    }
+
+    /// Makes the gateway answer with Brain `name` from the next message on (#30).
+    func useBrain(_ name: String) async throws {
+        var request = URLRequest(url: config.configURL)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 5
+        request.httpBody = try JSONEncoder().encode(["brain": name])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw ClaudeBridgeError.serverError(statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0, message: String(data: data, encoding: .utf8) ?? "")
+        }
+    }
+
     func checkHealth() async throws -> HealthResponse {
         let url = config.healthURL
         let (data, _) = try await URLSession.shared.data(from: url)

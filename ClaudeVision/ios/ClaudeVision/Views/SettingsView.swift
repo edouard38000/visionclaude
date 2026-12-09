@@ -23,6 +23,9 @@ struct SettingsView: View {
                 // -- Server Settings --
                 serverSection
 
+                // -- Brain: which one answers, and the fallback order (#30) --
+                brainSection
+
                 // -- Modes --
                 modesSection
 
@@ -102,6 +105,82 @@ struct SettingsView: View {
             }
             .padding(.vertical, 4)
         }
+    }
+
+    // MARK: - Brain (#30)
+
+    /// Claude Code plus each Brain the gateway offers, plus the one picked even if
+    /// the gateway isn't listing it right now.
+    private var brainChoices: [BrainChoice] {
+        var choices: [BrainChoice] = [.claudeCode] + session.offeredBrains.map { .gateway($0.name) }
+        if !choices.contains(config.brain) { choices.append(config.brain) }
+        return choices
+    }
+
+    private func offered(_ choice: BrainChoice) -> OfferedBrain? {
+        guard case .gateway(let name) = choice else { return nil }
+        return session.offeredBrains.first { $0.name == name }
+    }
+
+    private var editableOrder: [BrainChoice] {
+        BrainRouter.order(chosen: config.brain, saved: config.brainOrder, offered: session.offeredBrains)
+    }
+
+    private func moveUp(_ choice: BrainChoice) {
+        var order = editableOrder.filter { $0 != .phone }
+        guard let i = order.firstIndex(of: choice), i > 1 else { return }
+        order.swapAt(i, i - 1)
+        config.brainOrder = order
+    }
+
+    private var brainSection: some View {
+        Section {
+            Picker("Brain", selection: Binding(
+                get: { config.brain },
+                set: { config.brain = $0 }
+            )) {
+                ForEach(brainChoices, id: \.self) { choice in
+                    Text(choice.label + (offered(choice)?.local == true ? " (this computer)" : "")).tag(choice)
+                }
+            }
+
+            ForEach(Array(editableOrder.enumerated()), id: \.element) { index, choice in
+                HStack {
+                    Text("\(index + 1).")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    Text(choice.label)
+                    if let brain = offered(choice) {
+                        if brain.local {
+                            Image(systemName: "desktopcomputer").foregroundStyle(.secondary)
+                        }
+                        if !brain.vision {
+                            Image(systemName: "eye.slash").foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if index > 1 && choice != .phone {
+                        Button {
+                            moveUp(choice)
+                        } label: {
+                            Image(systemName: "arrow.up")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Move \(choice.label) up")
+                    }
+                }
+                .font(.subheadline)
+            }
+
+            Button("Find Brains on the computer") {
+                Task { await session.refreshBrains() }
+            }
+        } header: {
+            Text("Brain")
+        } footer: {
+            Text("Claude Code is the default. A Brain from the computer's gateway answers over REST. If the one picked can't be reached, the next in this order answers, and the main screen says so. Phone-only answers come later. Tap Connect to apply.")
+        }
+        .task { await session.refreshBrains() }
     }
 
     // MARK: - Server Settings

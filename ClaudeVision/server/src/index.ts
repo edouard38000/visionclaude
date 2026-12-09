@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { MCPManager } from "./mcp-manager.js";
-import { createBrain, DEFAULT_BRAIN } from "./brain.js";
+import { createBrainSet, DEFAULT_BRAIN, DEFAULT_CLAUDE_MODEL } from "./brain.js";
 import { ConversationStore } from "./conversation.js";
 import { SkillLoader } from "./skill-loader.js";
 import { gatewayAuth, rateLimiter, RequestQueue } from "./middleware.js";
@@ -51,13 +51,14 @@ async function main() {
     // An OpenAI-compatible Brain takes its model from BRAIN_MODEL; Anthropic from CLAUDE_MODEL.
     model:
       (isAnthropic(process.env.BRAIN) ? process.env.CLAUDE_MODEL : process.env.BRAIN_MODEL) ||
-      "claude-sonnet-4-20250514",
+      DEFAULT_CLAUDE_MODEL,
     maxTokens: 4096,
   };
 
   // ── Brain (BRAIN in .env: anthropic, openai, gemini, ollama, lmstudio, openai-compatible) ──
+  // BRAIN_CHOICES adds Brains the app may switch to (ticket #30).
   // Chosen before anything starts, so an unknown name fails fast.
-  const brain = createBrain(process.env.BRAIN, { mcpManager, config });
+  const brains = createBrainSet({ mcpManager, config });
 
   // ── Initialize MCP Manager ──
   await mcpManager.initialize();
@@ -85,9 +86,9 @@ async function main() {
   app.use(rateLimiter(30));  // 30 requests per minute per IP
 
   // ── Routes ──
-  app.use("/chat", createChatRouter(brain, conversations, requestQueue));
+  app.use("/chat", createChatRouter(brains, conversations, requestQueue));
   app.use("/health", createHealthRouter(mcpManager, conversations, skillLoader));
-  app.use("/config", createConfigRouter(config));
+  app.use("/config", createConfigRouter(config, brains));
   app.use("/tools", createToolsRouter(mcpManager));
 
   // Skills endpoint
