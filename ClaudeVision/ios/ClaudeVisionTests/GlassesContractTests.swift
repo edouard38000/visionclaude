@@ -213,7 +213,7 @@ final class GlassesContractTests: XCTestCase {
 
 /// Stands in for Apple Speech: counts the audio it hears and gives one final
 /// result when the audio ends.
-private final class FakeRecognizer: SpeechRecognizer, @unchecked Sendable {
+final class FakeRecognizer: SpeechRecognizer, @unchecked Sendable {
     static let spans = [SpeechSpan(start: 0.1, duration: 0.9)]
     let finalText: String
     private let lock = NSLock()
@@ -254,7 +254,7 @@ private final class FakeRecognizer: SpeechRecognizer, @unchecked Sendable {
 }
 
 @MainActor
-private final class FakePhone: PhoneVoice {
+final class FakePhone: PhoneVoice {
     var streamedURL: URL?
     var streamedFallback: String?
     var spoken: [String] = []
