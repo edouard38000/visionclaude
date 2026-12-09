@@ -360,35 +360,28 @@ class SpeechManager: NSObject, ObservableObject {
     }
 
     func stopSpeaking() {
+        StreamedVoicePlayer.shared.stop()
         AudioDataPlayer.shared.stop()
         appleSynthesizer.stopSpeaking(at: .immediate)
         isSpeaking = false
     }
 
-    /// Play TTS audio from a remote URL (used in channel mode where server generates TTS)
-    func playRemoteAudio(url: URL, completion: @escaping () -> Void) {
+    /// Speaks a reply in the Reply voice streamed from the channel server
+    /// (channel mode), playing it as it arrives. Falls back to the phone's own
+    /// voice when the stream never starts. `isSpeaking` turns false at the end.
+    func playStreamedVoice(url: URL, headers: [String: String], fallbackText: String) {
         isSpeaking = true
-        Task {
-            do {
-                let (data, response) = try await URLSession.shared.data(from: url)
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                    print("[Speech] Remote audio fetch failed")
-                    await MainActor.run { self.isSpeaking = false }
-                    completion()
-                    return
-                }
-                print("[Speech] Playing remote audio: \(data.count) bytes from \(url.lastPathComponent)")
-                AudioDataPlayer.shared.play(data: data) { [weak self] in
-                    Task { @MainActor in
-                        self?.isSpeaking = false
-                        print("[Speech] Remote audio playback finished")
-                    }
-                    completion()
-                }
-            } catch {
-                print("[Speech] Remote audio error: \(error)")
-                await MainActor.run { self.isSpeaking = false }
-                completion()
+        StreamedVoicePlayer.shared.play(url: url, headers: headers) { [weak self] outcome in
+            guard let self else { return }
+            switch outcome {
+            case .played:
+                print("[Speech] Reply voice finished")
+                self.isSpeaking = false
+            case .failed:
+                print("[Speech] Reply voice unavailable, using the phone's own voice")
+                self.speakWithApple(fallbackText)
+            case .stopped:
+                break // stopSpeaking() or a newer reply owns isSpeaking
             }
         }
     }

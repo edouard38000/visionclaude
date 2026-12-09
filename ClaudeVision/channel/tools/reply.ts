@@ -5,14 +5,14 @@ import { logActivity } from '../activity'
 import { OUTBOX_DIR } from '../config'
 import { log } from '../log'
 import { broadcast, nextId } from '../phones'
-import { generateTTS } from '../voice'
+import { prepareVoice } from '../voice'
 import type { Tool } from './tool'
 
 export const replyTool: Tool = {
   definition: {
     name: 'reply',
     description:
-      'Send a text reply to the VisionClaude iOS app. If ElevenLabs is configured, TTS audio is generated automatically.',
+      'Send a text reply to the VisionClaude iOS app. If ElevenLabs is configured, the phone speaks it in the Reply voice, streamed as it is made.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -27,8 +27,8 @@ export const replyTool: Tool = {
     const text = args.text as string
     const id = nextId()
 
-    // Generate TTS audio in parallel
-    const audioPromise = generateTTS(text)
+    // The phone streams the Reply voice from this URL (made on request, see voice.ts)
+    const audioUrl = prepareVoice(text)
 
     // Handle file attachments
     const files = (args.files as string[] | undefined) ?? []
@@ -39,7 +39,6 @@ export const replyTool: Tool = {
       copyFileSync(files[0], join(OUTBOX_DIR, out))
     }
 
-    const audioUrl = await audioPromise
     broadcast({ type: 'reply', id, text, audio_url: audioUrl })
     logActivity({ ts: new Date().toISOString(), direction: 'out', source: 'claude', text: text.slice(0, 100) })
     log(`→ reply: ${text.slice(0, 80)}${text.length > 80 ? '...' : ''}`)

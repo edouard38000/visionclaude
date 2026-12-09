@@ -36,6 +36,13 @@ The VisionClaude channel stores its settings in `~/.claude/channels/visionclaude
    ELEVENLABS_VOICE_ID=XB0fDUnXU5powFXDhCwa
    ```
 
+   The Reply voice model (optional, defaults shown). The server tries the
+   first, then the fallback, then lets the phone use its own voice:
+   ```
+   ELEVENLABS_MODEL=eleven_v4_turbo
+   ELEVENLABS_FALLBACK_MODEL=eleven_flash_v2_5
+   ```
+
 4. **Set the port** (optional, defaults to 18790):
    ```
    VISIONCLAUDE_PORT=18790
