@@ -317,7 +317,7 @@ VisionClaude talks to every camera through one glasses interface (camera, mic, s
 |---|---|---|---|---|---|
 | **iPhone camera** | Supported | Live video | Phone (or any Bluetooth headset) | Phone | AVFoundation |
 | **Meta** (Ray-Ban Meta, Oakley Meta, Meta Ray-Ban Display) | Supported | Live video | Glasses, as a Bluetooth headset | Glasses, as a Bluetooth headset | [Meta Wearables DAT](https://github.com/facebook/meta-wearables-dat-ios) (setup below) |
-| **Mentra Live** | Planned ([#18](https://github.com/edouard38000/visionclaude/issues/18)) | One photo per Look | Glasses (PCM over Bluetooth LE) | Glasses, as a Bluetooth headset | [MentraBluetoothSDK](https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios) (Apache-2.0) |
+| **Mentra Live** | Supported, not yet tested on the glasses | One photo per Look (1280x960), plus a slow preview photo | Glasses (PCM over Bluetooth LE) | Glasses, as a Bluetooth headset: pair them in iOS Settings › Bluetooth first | [MentraBluetoothSDK](https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios) (Apache-2.0) |
 | **Brilliant Labs Halo** | Planned ([#19](https://github.com/edouard38000/visionclaude/issues/19)) | One photo per Look (640x480) | Glasses (Bluetooth LE) | Glasses (bone conduction, over Bluetooth LE) | Halo's open BLE protocol (BSD-3) |
 | Simulated glasses | Debug builds only | Fixture photo | Fixture recording | Phone | For tests and trying the app without hardware |
 

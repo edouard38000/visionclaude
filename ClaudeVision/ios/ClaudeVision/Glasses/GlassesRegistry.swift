@@ -6,7 +6,8 @@ import Foundation
 enum GlassesRegistry {
     /// One instance of each adapter, made at launch.
     static func makeAll() -> [any Glasses] {
-        var all: [any Glasses] = [PhoneCamera(), MetaGlasses()]
+        var all: [any Glasses] = [PhoneCamera(), MetaGlasses(),
+                                   MentraLiveGlasses(transport: MentraSDKTransport())]
         #if DEBUG
         if let simulated = SimulatedGlasses(bundle: .main, speaker: .none, utterances: 1, realTime: true) {
             all.append(simulated)
