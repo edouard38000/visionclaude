@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		01C1AB77CE2A82666CF91FBD /* AudioStreaming in Frameworks */ = {isa = PBXBuildFile; productRef = DE5AA143D6CED997A436D5E5 /* AudioStreaming */; };
+		020DC38F6918FC4BD1283AE2 /* PhoneBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = D584EE0CE529D65C977AA4B8 /* PhoneBrain.swift */; };
 		03C0BDED0C23F373106ADF41 /* Glasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551C67DFABF48BB8EF347022 /* Glasses.swift */; };
 		095DBFECD41623ADEAC42EA0 /* MetaGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B0FD55AED0D6CBF6E02F6A /* MetaGlasses.swift */; };
 		0B0D43D05DD7AA9061DBBC52 /* MWDATCore in Frameworks */ = {isa = PBXBuildFile; productRef = 56D471E4C1D0316E974B9E9D /* MWDATCore */; };
@@ -19,17 +20,21 @@
 		0FD47120379F5FCB5775E953 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
 		138B7955F62D3365CFD56C73 /* SimulatedGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA05FFEA3DC0882BA09849E0 /* SimulatedGlasses.swift */; };
 		14A8E81B30E91ACA78C86AD4 /* PhoneCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = B415131C5D2A0C87415710B1 /* PhoneCamera.swift */; };
+		157EFDFE4BBBC4646C807474 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = E07B8187AA0897EB6EDC4480 /* MLXVLM */; };
 		1A238EAD9D1126CF37177585 /* ClaudeConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */; };
 		1B4A08F17A7D69248363C726 /* Glasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551C67DFABF48BB8EF347022 /* Glasses.swift */; };
 		1F1F8272D2EF6372C7EDC4B5 /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
 		22C4464FD8DF9324818DD0CE /* MetaGlassesSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B3E95C77EEA2156912A3C9 /* MetaGlassesSettings.swift */; };
 		237E11A8037385DA00C90C6B /* SpeechToText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */; };
+		250E40243F71971070EE6851 /* PhoneBrainSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E73A341E36114BB147EA651 /* PhoneBrainSettings.swift */; };
 		25A8B74F9507C6E8039685DE /* SessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57FAB5518FCC84C79B8DCA9A /* SessionViewModel.swift */; };
 		26DF4D6AB4300A244E2F9993 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = F89EE55D2F5EFD824C5EAAA1 /* MWDATCamera */; };
 		27D76C2FA307FA5F97F3095E /* HaloProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9801612EC508059BF6F544 /* HaloProtocol.swift */; };
 		29D7A33AFF39AA551D660D78 /* FrameRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE080C05028993A884986DC0 /* FrameRequestTests.swift */; };
 		2B16B14BDA0A1CF77B512438 /* VisionModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */; };
+		2D8E8E2E5B8E54C6C5398A01 /* PhoneBrainHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = D277448B81EC7EE48B7ABD2D /* PhoneBrainHub.swift */; };
 		310B4A0C9D24A3919B4D2259 /* MetaTestHostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F997EA5BB78ABDEA7F7EB284 /* MetaTestHostApp.swift */; };
+		33334D971A21966A496CCAC4 /* PhoneBrainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19354F2E01CA2DDE0D24F75E /* PhoneBrainTests.swift */; };
 		3573646C5FE9F414006CAA4A /* MentraTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA72BDD0E68FE98A48AF0F /* MentraTransport.swift */; };
 		3CDAD19834526E14E3538B19 /* MWDATCamera in Frameworks */ = {isa = PBXBuildFile; productRef = 72A17CDD492670E62428CAAA /* MWDATCamera */; };
 		3FDF7F0AAA360B8773806769 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6CC34BA60D99796648D08667 /* Preview Assets.xcassets */; };
@@ -58,9 +63,11 @@
 		813350DBBD4E2EBA68DD25DB /* FramePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EB52B9291E6350B23F0344 /* FramePrep.swift */; };
 		83375B61622FFB28135BDCA2 /* TranscriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */; };
 		856B82DACC849A0DC24A9525 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B5455D3CE56E037F92BB98 /* SettingsView.swift */; };
+		877B00A5D96D251590286D5E /* PhoneBrainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79C8E37F8D408A30EB28DC0 /* PhoneBrainService.swift */; };
 		889A6BF86A4BD282B45DF82A /* OwnerVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 640C7467A8BA40FBD11E6BB2 /* OwnerVoice.swift */; };
 		89658DF92FD8E2A155D40953 /* utterance.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1BEA63521F1ADE17331A33FB /* utterance.wav */; };
 		8F318FD1103EFBC5CB35D63A /* HaloLuaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7B2B1784078DCCF1354B97 /* HaloLuaApp.swift */; };
+		93E73FFE58FCF1BE77CD9A5D /* MLXFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = 77BA73D37EDD86B1CCC149AD /* MLXFoundationModels */; };
 		93FFEB466EE30C76CB38732E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5F8AA23E7B6922ACB9BDD28E /* Assets.xcassets */; };
 		95E4B95F9EF6DC5CB78C8148 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1533204F4B0090BB686560D /* AudioSessionManager.swift */; };
 		961921338A3A8F7720679A51 /* MentraLiveGlasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22B8FC489F53F81A066519E5 /* MentraLiveGlasses.swift */; };
@@ -70,6 +77,7 @@
 		9EEFDF204F8F93F6C8D55755 /* Glasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551C67DFABF48BB8EF347022 /* Glasses.swift */; };
 		A12BCDF5457D0410AC3C5010 /* HaloProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9801612EC508059BF6F544 /* HaloProtocol.swift */; };
 		A2C392605B594915241F310C /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485A5E24F72ECE1BCAB326AD /* ChatModels.swift */; };
+		A4C9B33B1C08B2A64DA1B46D /* PhoneBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = D584EE0CE529D65C977AA4B8 /* PhoneBrain.swift */; };
 		AC4C0EE9143D775D31468CA8 /* OwnerVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B1EAE782C451CB0C7697476 /* OwnerVoiceSettings.swift */; };
 		ACEAD2A0969B425C3A9EF812 /* InternetMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D6E17B8FEB6EBD84943A34D /* InternetMonitor.swift */; };
 		B3BC2EEA3331A6A01F58BDAB /* Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7986E7BD4881FA7A76F7FBD9 /* Look.swift */; };
@@ -77,8 +85,10 @@
 		C2B5D05FC3AA41727218ECC4 /* OfflinePathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D794CBDAF8253E2D572A77 /* OfflinePathTests.swift */; };
 		C2F766CAF4636948FCAF5736 /* SpeechToText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */; };
 		C7D9F412F3607F657FC2F90A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D88A83F09D5107BD2F91B6 /* ContentView.swift */; };
+		CE0B105CBA0C044BF1D2E2FF /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 00B8966F2CACCFD2CB840EAD /* MLXLMCommon */; };
 		CF6B24E7A88EAE1CE1EF9726 /* MentraBluetoothSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 1CE4B7DC07307E2F12235135 /* MentraBluetoothSDK */; };
 		D25EB9812E15B0B2D21F8FAB /* StreamedVoicePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501F723033A42FF7F76B6515 /* StreamedVoicePlayer.swift */; };
+		D5BB81F9F26C47486973B4DA /* HuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = 03C046FAB79E7BE0708360AC /* HuggingFace */; };
 		DA480787087980BC1628D6C1 /* look.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CCC90812F83B3BB9104D5B59 /* look.jpg */; };
 		DBA4FF1705E2A08D635CD33B /* ReplyVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C04E0EFB6B388C59C0686B /* ReplyVoice.swift */; };
 		DC601DD77A2417D9E6D37901 /* MentraLiveGlassesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88460BF1E7100942C348A894 /* MentraLiveGlassesTests.swift */; };
@@ -94,6 +104,7 @@
 		F7686922EF76045CE8FF63FD /* BrainRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D67D0F22FA89E7FD6345BCA8 /* BrainRouterTests.swift */; };
 		F86FC912C26AED8518A89EF8 /* UtteranceAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27ABF7DDABC7682F3ABC0689 /* UtteranceAudio.swift */; };
 		F9A248BB80F4F79CC021FEE6 /* MetaGlasses+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08517BFFF740EBC2544FE42C /* MetaGlasses+App.swift */; };
+		FA6E1C97228387A2DE36835C /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = E2B4CED9224C9AA8D818B53E /* Tokenizers */; };
 		FF31E92BD120BD538CFF9683 /* OwnerCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */; };
 		FF4CCE1DDF261060926AC057 /* MWDATMockDevice in Frameworks */ = {isa = PBXBuildFile; productRef = 28197003CDCE68F466342DE6 /* MWDATMockDevice */; };
 /* End PBXBuildFile section */
@@ -114,6 +125,7 @@
 		0730CD29BE25A17AA11DBD6B /* ClaudeConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConfig.swift; sourceTree = "<group>"; };
 		08517BFFF740EBC2544FE42C /* MetaGlasses+App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetaGlasses+App.swift"; sourceTree = "<group>"; };
 		0A7B30F24EFC247E539A333F /* HaloProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaloProtocolTests.swift; sourceTree = "<group>"; };
+		19354F2E01CA2DDE0D24F75E /* PhoneBrainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBrainTests.swift; sourceTree = "<group>"; };
 		1BEA63521F1ADE17331A33FB /* utterance.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = utterance.wav; sourceTree = "<group>"; };
 		1D6E17B8FEB6EBD84943A34D /* InternetMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InternetMonitor.swift; sourceTree = "<group>"; };
 		20EB52B9291E6350B23F0344 /* FramePrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePrep.swift; sourceTree = "<group>"; };
@@ -133,6 +145,7 @@
 		551C67DFABF48BB8EF347022 /* Glasses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glasses.swift; sourceTree = "<group>"; };
 		57FAB5518FCC84C79B8DCA9A /* SessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionViewModel.swift; sourceTree = "<group>"; };
 		5BEE82A8E154B7F9E6695E25 /* meta-feed.mp4 */ = {isa = PBXFileReference; path = "meta-feed.mp4"; sourceTree = "<group>"; };
+		5E73A341E36114BB147EA651 /* PhoneBrainSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBrainSettings.swift; sourceTree = "<group>"; };
 		5F8AA23E7B6922ACB9BDD28E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		640C7467A8BA40FBD11E6BB2 /* OwnerVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerVoice.swift; sourceTree = "<group>"; };
 		681F19D88DE27208200C545C /* MetaTestHost.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MetaTestHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -162,10 +175,13 @@
 		D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptView.swift; sourceTree = "<group>"; };
 		D0D794CBDAF8253E2D572A77 /* OfflinePathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePathTests.swift; sourceTree = "<group>"; };
 		D1533204F4B0090BB686560D /* AudioSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionManager.swift; sourceTree = "<group>"; };
+		D277448B81EC7EE48B7ABD2D /* PhoneBrainHub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBrainHub.swift; sourceTree = "<group>"; };
+		D584EE0CE529D65C977AA4B8 /* PhoneBrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBrain.swift; sourceTree = "<group>"; };
 		D67D0F22FA89E7FD6345BCA8 /* BrainRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrainRouterTests.swift; sourceTree = "<group>"; };
 		D80B4A559F7D180D8DCE6033 /* ClaudeVisionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeVisionApp.swift; sourceTree = "<group>"; };
 		DA516BEFC282ED1B186459C3 /* FramePrepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePrepTests.swift; sourceTree = "<group>"; };
 		DDD3B5C224A4E844E1EA364E /* GlassesContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassesContractTests.swift; sourceTree = "<group>"; };
+		E79C8E37F8D408A30EB28DC0 /* PhoneBrainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBrainService.swift; sourceTree = "<group>"; };
 		ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechManager.swift; sourceTree = "<group>"; };
 		EE080C05028993A884986DC0 /* FrameRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameRequestTests.swift; sourceTree = "<group>"; };
 		F5ADAE67409E21AD2EF2665F /* MetaGlassesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MetaGlassesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -194,6 +210,11 @@
 				E879366ACD1ABFC67F520778 /* FluidAudio in Frameworks */,
 				01C1AB77CE2A82666CF91FBD /* AudioStreaming in Frameworks */,
 				CF6B24E7A88EAE1CE1EF9726 /* MentraBluetoothSDK in Frameworks */,
+				157EFDFE4BBBC4646C807474 /* MLXVLM in Frameworks */,
+				CE0B105CBA0C044BF1D2E2FF /* MLXLMCommon in Frameworks */,
+				93E73FFE58FCF1BE77CD9A5D /* MLXFoundationModels in Frameworks */,
+				D5BB81F9F26C47486973B4DA /* HuggingFace in Frameworks */,
+				FA6E1C97228387A2DE36835C /* Tokenizers in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -209,6 +230,7 @@
 				B05436DD491AEC88766D7A6B /* FrameRequest.swift */,
 				F97A69C4B33A208E5B740199 /* ModeManager.swift */,
 				06E2F024FA7BB3AE2157845F /* OwnerCheck.swift */,
+				D584EE0CE529D65C977AA4B8 /* PhoneBrain.swift */,
 				43B211DB3670DC6B1096A7F0 /* VisionMode.swift */,
 			);
 			path = Models;
@@ -277,6 +299,7 @@
 				88460BF1E7100942C348A894 /* MentraLiveGlassesTests.swift */,
 				D0D794CBDAF8253E2D572A77 /* OfflinePathTests.swift */,
 				69A562BE8860FCED8BC0584E /* OwnerCheckTests.swift */,
+				19354F2E01CA2DDE0D24F75E /* PhoneBrainTests.swift */,
 				AF4EADA577D6EE0C4FB535C6 /* VisionModeTests.swift */,
 			);
 			path = ClaudeVisionTests;
@@ -287,6 +310,7 @@
 			children = (
 				92D88A83F09D5107BD2F91B6 /* ContentView.swift */,
 				3B1EAE782C451CB0C7697476 /* OwnerVoiceSettings.swift */,
+				5E73A341E36114BB147EA651 /* PhoneBrainSettings.swift */,
 				04B5455D3CE56E037F92BB98 /* SettingsView.swift */,
 				D0BC356D66DFF1B96A3C1699 /* TranscriptView.swift */,
 			);
@@ -362,6 +386,8 @@
 				20EB52B9291E6350B23F0344 /* FramePrep.swift */,
 				1D6E17B8FEB6EBD84943A34D /* InternetMonitor.swift */,
 				640C7467A8BA40FBD11E6BB2 /* OwnerVoice.swift */,
+				D277448B81EC7EE48B7ABD2D /* PhoneBrainHub.swift */,
+				E79C8E37F8D408A30EB28DC0 /* PhoneBrainService.swift */,
 				ED8607622DE3C3A56C5185B5 /* SpeechManager.swift */,
 				954A7CB2474C45DE086D1CE5 /* SpeechToText.swift */,
 				501F723033A42FF7F76B6515 /* StreamedVoicePlayer.swift */,
@@ -436,6 +462,11 @@
 				E2E77D1A0BC8CF34A94493CF /* FluidAudio */,
 				DE5AA143D6CED997A436D5E5 /* AudioStreaming */,
 				1CE4B7DC07307E2F12235135 /* MentraBluetoothSDK */,
+				E07B8187AA0897EB6EDC4480 /* MLXVLM */,
+				00B8966F2CACCFD2CB840EAD /* MLXLMCommon */,
+				77BA73D37EDD86B1CCC149AD /* MLXFoundationModels */,
+				03C046FAB79E7BE0708360AC /* HuggingFace */,
+				E2B4CED9224C9AA8D818B53E /* Tokenizers */,
 			);
 			productName = ClaudeVision;
 			productReference = 98E55A0878E3210165D23655 /* ClaudeVision.app */;
@@ -537,6 +568,9 @@
 				5B0ACAC781EC29449FD195C0 /* XCRemoteSwiftPackageReference "FluidAudio" */,
 				47FB5F17D7405179A0C95602 /* XCRemoteSwiftPackageReference "mentra-bluetooth-sdk-ios" */,
 				F647C0CBA1752890C6A632C4 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */,
+				A718B7C2BB54DA498ED910C9 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+				9A6D79B7789C0435639787CC /* XCRemoteSwiftPackageReference "swift-huggingface" */,
+				5068EFE9307987717416E859 /* XCRemoteSwiftPackageReference "swift-transformers" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A89D041F911DC9E0739EB6C0 /* Products */;
@@ -632,6 +666,8 @@
 				C2B5D05FC3AA41727218ECC4 /* OfflinePathTests.swift in Sources */,
 				E69322EB11DAB8424FF2CD4A /* OwnerCheck.swift in Sources */,
 				FF31E92BD120BD538CFF9683 /* OwnerCheckTests.swift in Sources */,
+				A4C9B33B1C08B2A64DA1B46D /* PhoneBrain.swift in Sources */,
+				33334D971A21966A496CCAC4 /* PhoneBrainTests.swift in Sources */,
 				7AD7223982FDA5C064BC48F1 /* ReplyVoice.swift in Sources */,
 				138B7955F62D3365CFD56C73 /* SimulatedGlasses.swift in Sources */,
 				C2F766CAF4636948FCAF5736 /* SpeechToText.swift in Sources */,
@@ -672,6 +708,10 @@
 				5EDB67BE47CF5921477551EE /* OwnerCheck.swift in Sources */,
 				889A6BF86A4BD282B45DF82A /* OwnerVoice.swift in Sources */,
 				AC4C0EE9143D775D31468CA8 /* OwnerVoiceSettings.swift in Sources */,
+				020DC38F6918FC4BD1283AE2 /* PhoneBrain.swift in Sources */,
+				2D8E8E2E5B8E54C6C5398A01 /* PhoneBrainHub.swift in Sources */,
+				877B00A5D96D251590286D5E /* PhoneBrainService.swift in Sources */,
+				250E40243F71971070EE6851 /* PhoneBrainSettings.swift in Sources */,
 				14A8E81B30E91ACA78C86AD4 /* PhoneCamera.swift in Sources */,
 				E79BC30133950D8E58E285F0 /* ReplyVoice.swift in Sources */,
 				25A8B74F9507C6E8039685DE /* SessionViewModel.swift in Sources */,
@@ -816,6 +856,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = "$(inherited) -weak_framework FoundationModels";
 				PRODUCT_BUNDLE_IDENTIFIER = com.claudevision.app;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -972,6 +1013,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = "$(inherited) -weak_framework FoundationModels";
 				PRODUCT_BUNDLE_IDENTIFIER = com.claudevision.app;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -1064,12 +1106,36 @@
 				version = "3.5.0-beta.1819";
 			};
 		};
+		5068EFE9307987717416E859 /* XCRemoteSwiftPackageReference "swift-transformers" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-transformers";
+			requirement = {
+				kind = exactVersion;
+				version = 1.4.0;
+			};
+		};
 		5B0ACAC781EC29449FD195C0 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/FluidInference/FluidAudio";
 			requirement = {
 				kind = exactVersion;
 				version = 0.18.6;
+			};
+		};
+		9A6D79B7789C0435639787CC /* XCRemoteSwiftPackageReference "swift-huggingface" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-huggingface";
+			requirement = {
+				kind = exactVersion;
+				version = 1.0.2;
+			};
+		};
+		A718B7C2BB54DA498ED910C9 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm";
+			requirement = {
+				kind = exactVersion;
+				version = 3.33.0;
 			};
 		};
 		F647C0CBA1752890C6A632C4 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */ = {
@@ -1083,6 +1149,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		00B8966F2CACCFD2CB840EAD /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A718B7C2BB54DA498ED910C9 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLMCommon;
+		};
+		03C046FAB79E7BE0708360AC /* HuggingFace */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9A6D79B7789C0435639787CC /* XCRemoteSwiftPackageReference "swift-huggingface" */;
+			productName = HuggingFace;
+		};
 		1CE4B7DC07307E2F12235135 /* MentraBluetoothSDK */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 47FB5F17D7405179A0C95602 /* XCRemoteSwiftPackageReference "mentra-bluetooth-sdk-ios" */;
@@ -1108,10 +1184,25 @@
 			package = F647C0CBA1752890C6A632C4 /* XCRemoteSwiftPackageReference "meta-wearables-dat-ios" */;
 			productName = MWDATCamera;
 		};
+		77BA73D37EDD86B1CCC149AD /* MLXFoundationModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A718B7C2BB54DA498ED910C9 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXFoundationModels;
+		};
 		DE5AA143D6CED997A436D5E5 /* AudioStreaming */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 0C83CB0E1E7DBCF499732F84 /* XCRemoteSwiftPackageReference "AudioStreaming" */;
 			productName = AudioStreaming;
+		};
+		E07B8187AA0897EB6EDC4480 /* MLXVLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A718B7C2BB54DA498ED910C9 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXVLM;
+		};
+		E2B4CED9224C9AA8D818B53E /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5068EFE9307987717416E859 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
 		};
 		E2E77D1A0BC8CF34A94493CF /* FluidAudio */ = {
 			isa = XCSwiftPackageProductDependency;

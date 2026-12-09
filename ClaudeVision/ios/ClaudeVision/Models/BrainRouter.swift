@@ -10,7 +10,7 @@ enum BrainChoice: Hashable, Codable {
     case claudeCode
     /// A Brain the gateway offers (its `/config` `brains`), by name.
     case gateway(String)
-    /// Phone-only: no computer side. Answers nothing until ticket #32 lands.
+    /// Phone-only: no computer side. A small model on the phone answers (#32).
     case phone
 
     var label: String {
