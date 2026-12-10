@@ -1,0 +1,4 @@
+# Bun reads `.env` by itself. The gateway's tests must not: a local `.env`
+# (BRAIN=ollama from `setup.sh --ollama-only`, say) would change which Brain the
+# test gateway starts with. The gateway itself still reads `.env` through dotenv.
+env = false

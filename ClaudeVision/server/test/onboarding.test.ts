@@ -36,8 +36,24 @@ test("each RAM tier, on a Mac", () => {
   expect(mac(8).model).toBe("gemma4:e2b");
   expect(mac(16).model).toBe("gemma4:e4b");
   expect(mac(32).model).toBe("gemma4:26b");
-  expect(mac(16).tier?.downloadBytes).toBe(7 * GIB);
+  expect(mac(16).tier?.downloadBytes).toBe(9 * GIB);
   expect(mac(16).tier?.speed).toBeTruthy();
+});
+
+test("a Mac with Apple Silicon gets the MLX build's size, other computers the GGUF size", () => {
+  const appleSilicon = { platform: "darwin", arch: "arm64" };
+  const intelMac = { platform: "darwin", arch: "x64" };
+  const pc = { platform: "win32", arch: "x64" };
+  expect(pickModel({ ...appleSilicon, ramGb: 8 }).tier).toMatchObject({ download: "~7.5 GB", downloadBytes: 7 * GIB });
+  expect(pickModel({ ...appleSilicon, ramGb: 16 }).tier).toMatchObject({ download: "~9.5 GB", downloadBytes: 9 * GIB });
+  expect(pickModel({ ...appleSilicon, ramGb: 32 }).tier).toMatchObject({ download: "~16 GB", downloadBytes: 16 * GIB });
+  expect(pickModel({ ...intelMac, ramGb: 16 }).tier).toMatchObject({ model: "gemma4:e4b", download: "~6.6 GB", downloadBytes: 7 * GIB });
+  expect(pickModel({ ...pc, ramGb: 16, vramGb: 8 }).tier).toMatchObject({ download: "~4.6 GB", downloadBytes: 5 * GIB });
+  expect(pickModel({ ...pc, ramGb: 16, vramGb: 24 }).tier).toMatchObject({ download: "~19 GB", downloadBytes: 18 * GIB });
+  expect(tierOf("gemma4:e4b", appleSilicon)?.downloadBytes).toBe(9 * GIB);
+  expect(tierOf("gemma4:e4b", pc)?.downloadBytes).toBe(7 * GIB);
+  // The table itself keeps the GGUF size.
+  expect(RAM_TIERS.find((t) => t.model === "gemma4:e4b")?.downloadBytes).toBe(7 * GIB);
 });
 
 test("each graphics-card tier, on Windows", () => {
@@ -205,7 +221,7 @@ test("a Mac's report: OS, chip, RAM, GPU, free disk, Ollama and the pick", async
   expect(r.gpus).toEqual([{ name: "Apple M2 Pro" }]);
   expect(r.freeDiskGb).toBe(100);
   expect(r.ollama).toEqual({ installed: true, running: true, models: ["llava:latest"] });
-  expect(r.recommendation).toMatchObject({ model: "gemma4:e4b", download: "~7 GB", downloadBytes: 7 * GIB, pulled: false });
+  expect(r.recommendation).toMatchObject({ model: "gemma4:e4b", download: "~9.5 GB", downloadBytes: 9 * GIB, pulled: false });
   expect(r.setupCommand).toBe("./setup.sh --ollama-only");
 });
 
@@ -240,20 +256,20 @@ test("the download asks first: no confirmed size, no download", async () => {
   const r = await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b" });
   expect(r.status).toBe(409);
   expect(r.body.step).toBe("download");
-  expect(r.body.downloadBytes).toBe(7 * GIB);
-  // A yes to a smaller size isn't a yes to this one.
-  expect((await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 5 * GIB })).status).toBe(409);
+  expect(r.body.downloadBytes).toBe(9 * GIB);
+  // A yes to a smaller size isn't a yes to this one (the PC size, on a Mac).
+  expect((await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB })).status).toBe(409);
   expect(pulls).toBe(0);
 });
 
 test("the download checks free disk before it starts", async () => {
-  const r = await call(context({ freeDiskBytes: 8 * GIB }), "POST", "/onboarding/pull", {
+  const r = await call(context({ freeDiskBytes: 10 * GIB }), "POST", "/onboarding/pull", {
     model: "gemma4:e4b",
-    confirmedBytes: 7 * GIB,
+    confirmedBytes: 9 * GIB,
   });
   expect(r.status).toBe(507);
   expect(r.body.step).toBe("disk");
-  expect(r.body.error).toContain("9 GB free");
+  expect(r.body.error).toContain("11 GB free");
   expect(pulls).toBe(0);
 });
 
@@ -261,7 +277,7 @@ test("only the table's models, and only with Ollama running", async () => {
   expect((await call(context(), "POST", "/onboarding/pull", { model: "evil; rm -rf", confirmedBytes: 1e12 })).status).toBe(400);
   const down = await call(context({ ollamaBase: "http://127.0.0.1:9" }), "POST", "/onboarding/pull", {
     model: "gemma4:e4b",
-    confirmedBytes: 7 * GIB,
+    confirmedBytes: 9 * GIB,
   });
   expect(down.status).toBe(503);
   expect(down.body.step).toBe("ollama");
@@ -270,21 +286,21 @@ test("only the table's models, and only with Ollama running", async () => {
 
 test("the download shows progress and ends done", async () => {
   const ctx = context();
-  const start = await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  const start = await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   expect(start.status).toBe(202);
   const done = await ctx.jobs.settled("gemma4:e4b");
   expect(done).toMatchObject({ state: "done", completedBytes: 1000, totalBytes: 1000, attempts: 1 });
   const read = await call(ctx, "GET", "/onboarding/pull?model=gemma4:e4b");
   expect(read.body.state).toBe("done");
   // Asking again doesn't download twice.
-  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   expect(pulls).toBe(1);
 });
 
 test("a dropped connection resumes and finishes", async () => {
   mode = "drop-once";
   const ctx = context();
-  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   const done = await ctx.jobs.settled("gemma4:e4b");
   expect(done.state).toBe("done");
   expect(done.attempts).toBe(2);
@@ -294,7 +310,7 @@ test("a dropped connection resumes and finishes", async () => {
 test("a connection that keeps dropping fails with its progress kept, and a retry resumes", async () => {
   mode = "drop-always";
   const ctx = context();
-  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   const failed = await ctx.jobs.settled("gemma4:e4b");
   expect(failed.state).toBe("failed");
   expect(failed.attempts).toBe(3);
@@ -302,14 +318,14 @@ test("a connection that keeps dropping fails with its progress kept, and a retry
   expect(failed.error).toContain("try again");
 
   mode = "ok";
-  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   expect((await ctx.jobs.settled("gemma4:e4b")).state).toBe("done");
 });
 
 test("an error from Ollama fails at once", async () => {
   mode = "error";
   const ctx = context();
-  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  await call(ctx, "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   const failed = await ctx.jobs.settled("gemma4:e4b");
   expect(failed.state).toBe("failed");
   expect(failed.attempts).toBe(1);
@@ -318,7 +334,7 @@ test("an error from Ollama fails at once", async () => {
 
 test("a model already pulled is done without downloading", async () => {
   tags = ["gemma4:e4b"];
-  const r = await call(context(), "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 7 * GIB });
+  const r = await call(context(), "POST", "/onboarding/pull", { model: "gemma4:e4b", confirmedBytes: 9 * GIB });
   expect(r.status).toBe(200);
   expect(r.body.state).toBe("done");
   expect(pulls).toBe(0);
@@ -335,7 +351,7 @@ test("/onboarding/use writes the Ollama Brain and tells the server", async () =>
   const env = readFileSync(ctx.envFile, "utf8");
   expect(env).toContain("BRAIN_CHOICES=ollama");
   expect(env).toContain("OLLAMA_MODEL=gemma4:e4b");
-  expect(tierOf("gemma4:e4b")?.download).toBe("~7 GB");
+  expect(tierOf("gemma4:e4b")?.download).toBe("~6.6 GB");
 });
 
 test("other paths are not onboarding's", async () => {
