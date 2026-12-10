@@ -444,11 +444,15 @@ Sources and full tables: [docs/research/glasses-market.md](docs/research/glasses
 ### Meta glasses setup
 
 1. Install **Meta AI** app → pair glasses via Bluetooth
-2. **Developer Mode**: Meta AI → Settings → your glasses → Developer Mode → ON
-3. Restart glasses (hold button 15s to power off, press to power on)
-4. Register at [developers.meta.com](https://developers.meta.com): Create app → Wearables → iOS config (Team ID + Bundle ID `com.claudevision.app`) → create version → assign to release channel
-5. In VisionClaude: Settings → **Glasses**, pick **Meta (Ray-Ban / Oakley)**
-6. In the same section: **Connect Glasses via Meta AI** → Approve
+2. **Verify your identity** (required by Meta since 9 Dec 2026, before Developer Mode works). Sign in to the [Wearables Developer Center](https://wearables.developer.meta.com/) with a Managed Meta Account (work.meta.com). Go to **Team → Verification → Verify my identity**. Persona runs the check: a photo ID and a selfie. It usually takes a few minutes. See Meta's [identity verification guide](https://wearables.developer.meta.com/docs/develop/verification/identity/).
+3. **Connect your Meta account**: in the Developer Center, go to **Team → Members**. On your own row, under **Meta account**, click **Connect**. Enter the email of the Meta account signed in to the Meta AI app (the one paired with your glasses), then click **Get link**. Open the link while logged in to that account and accept. Your row then shows **Connected**. See Meta's [onboarding guide](https://wearables.developer.meta.com/docs/develop/dat/onboarding-and-organization-management/).
+4. **Developer Mode**: Meta AI → Settings → your glasses → Developer Mode → ON
+5. Restart glasses (hold button 15s to power off, press to power on)
+6. Register at [developers.meta.com](https://developers.meta.com): Create app → Wearables → iOS config (Team ID + Bundle ID `com.claudevision.app`) → create version → assign to release channel
+7. In VisionClaude: Settings → **Glasses**, pick **Meta (Ray-Ban / Oakley)**
+8. In the same section: **Connect Glasses via Meta AI** → Approve
+
+If the app says the glasses need an update, it means the glasses' own software, not the Meta AI app: Meta AI → Devices → your glasses → Settings → software update.
 
 The DAT SDK is included via SPM from [facebook/meta-wearables-dat-ios](https://github.com/facebook/meta-wearables-dat-ios).
 
