@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The channel on the home network is plain http/ws (mac.local, 192.168.x.x, a
+     Tailscale 100.x address), like the iPhone app; a full https://…ts.net Address
+     is TLS. The token guards every route either way. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

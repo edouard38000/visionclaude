@@ -454,6 +454,37 @@ The DAT SDK is included via SPM from [facebook/meta-wearables-dat-ios](https://g
 
 By using the Wearables Device Access Toolkit, you agree to the [Meta Wearables Developer Terms](https://wearables.developer.meta.com/terms) and [Acceptable Use Policy](https://wearables.developer.meta.com/acceptable-use-policy).
 
+## Android
+
+The Android app (`ClaudeVision/android/`, Kotlin and Jetpack Compose, Android 10 or later) speaks the same channel protocol as the iPhone app, so the same channel and gateway serve both.
+
+- **Address, Port, Channel Token**: the same three settings as on iOS. A full `https://…ts.net` Address works too ([Tailscale](#use-it-away-from-home-tailscale): install Tailscale on the Android phone as well).
+- **Look**: Claude asks for a Frame only when it needs to see. Frames are downscaled the same way (1024 px long edge, 1920 px for a high-detail Look, JPEG quality 0.85).
+- **Voice**: on-device speech recognition (Android 12+ uses the on-device recognizer, older phones prefer offline), and the streamed Reply voice. The phone's own text-to-speech takes over when the stream doesn't start within 10 seconds or the phone is offline.
+- **Brains**: Claude Code (the channel) or any gateway Brain from `/config`, with the same fallback order as iOS. Phone-only (an on-device model) is not on Android yet.
+- **Glasses**: the phone camera and mic, or Meta Ray-Ban/Oakley glasses through Meta's [Wearables Device Access Toolkit for Android](https://github.com/facebook/meta-wearables-dat-android) (from Maven Central). The glasses' mic and speaker work as a Bluetooth headset.
+
+### Build and install
+
+You need Android Studio (or JDK 17+ and the Android SDK).
+
+```bash
+cd ClaudeVision/android
+./gradlew :app:installDebug
+```
+
+`./gradlew :app:testDebugUnitTest` runs the unit tests (CI runs them with `:app:assembleDebug` on every pull request).
+
+### Meta glasses on Android
+
+1. In the Meta AI app, pair the glasses and turn on **Developer Mode** (as in [Meta glasses setup](#meta-glasses-setup)). In Developer Mode the app needs no Meta credentials.
+2. For a release build, register the app at [developers.meta.com](https://developers.meta.com) (Android config, package `com.claudevision.android`) and put its IDs in `ClaudeVision/android/local.properties`, which git ignores:
+   ```properties
+   mwdat_application_id=...
+   mwdat_client_token=...
+   ```
+3. In the app: Settings → **Glasses** → **Meta Ray-Ban**, then **Connect in Meta AI** and approve. The first Look asks for the glasses camera permission in Meta AI.
+
 ---
 
 ## ElevenLabs Voices
