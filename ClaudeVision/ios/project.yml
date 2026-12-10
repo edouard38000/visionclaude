@@ -112,6 +112,9 @@ targets:
       - path: ClaudeVision/Glasses/Adapters/Halo
       - path: ClaudeVision/Services/SpeechToText.swift
       - path: ClaudeVision/Services/UtteranceAudio.swift
+      # Reply voice and background (#51): the audio session and the stream's fallback.
+      - path: ClaudeVision/Services/AudioSessionPolicy.swift
+      - path: ClaudeVision/Services/StreamedReply.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

@@ -91,9 +91,8 @@ class AudioDataPlayer: NSObject, AVAudioPlayerDelegate {
         self.completion = completion
 
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-            try session.setActive(true)
+            // The app's one session: no switch to .playback (issue #51).
+            try AudioSessionManager.shared.activateForPlayback()
 
             player = try AVAudioPlayer(data: data)
             player?.delegate = self
@@ -140,6 +139,9 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
     // Fallback TTS — Apple (if no ElevenLabs key)
     private let appleSynthesizer = AVSpeechSynthesizer()
 
+    /// The Reply voice streamed from the channel server, with its fallback.
+    private let streamedReply: StreamedReply
+
     /// The Reply voice playing on the glasses' own speaker, if any.
     private var glassesPlayback: Task<Void, Never>?
 
@@ -156,9 +158,10 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
         set { speechToText.collectsUtteranceAudio = newValue }
     }
 
-    init(speechToText: SpeechToText? = nil) {
+    init(speechToText: SpeechToText? = nil, voiceStream: VoiceStream? = nil) {
         self.speechToText = speechToText
             ?? SpeechToText(recognizer: AppleSpeechRecognizer(isOnline: { InternetMonitor.shared.isOnline }))
+        self.streamedReply = StreamedReply(stream: voiceStream ?? StreamedVoicePlayer.shared)
         super.init()
         appleSynthesizer.delegate = self
         self.speechToText.$transcribedText.assign(to: &$transcribedText)
@@ -258,7 +261,7 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
     func stopSpeaking() {
         glassesPlayback?.cancel()
         glassesPlayback = nil
-        StreamedVoicePlayer.shared.stop()
+        streamedReply.stop()
         AudioDataPlayer.shared.stop()
         appleSynthesizer.stopSpeaking(at: .immediate)
         isSpeaking = false
@@ -269,7 +272,7 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
     /// voice when the stream never starts. `isSpeaking` turns false at the end.
     func playStreamedVoice(url: URL, headers: [String: String], fallbackText: String) {
         isSpeaking = true
-        StreamedVoicePlayer.shared.play(url: url, headers: headers) { [weak self] outcome in
+        streamedReply.play(url: url, headers: headers) { [weak self] outcome in
             guard let self else { return }
             switch outcome {
             case .played:
@@ -330,6 +333,13 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
     }
 
     private func speakWithApple(_ text: String) {
+        // The voice session must be active, or the phone's own voice is silent.
+        do {
+            try AudioSessionManager.shared.activateForPlayback()
+        } catch {
+            print("[Speech] Audio session for the phone's voice: \(error.localizedDescription)")
+        }
+        print("[Speech] Phone's own voice speaking")
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate

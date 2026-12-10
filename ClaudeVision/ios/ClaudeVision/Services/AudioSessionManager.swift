@@ -8,23 +8,85 @@ class AudioSessionManager {
         setupNotifications()
     }
 
-    /// Configure for voice chat with Bluetooth mic support (glasses that are a Bluetooth headset)
+    /// Configure for voice chat with Bluetooth mic support (glasses that are a
+    /// Bluetooth headset): the app's one session (AudioSessionPolicy).
     func configureForVoiceChat() throws {
-        let session = AVAudioSession.sharedInstance()
-
-        // .allowBluetooth = HFP (Hands-Free Profile) — enables Bluetooth MIC INPUT
-        // .allowBluetoothA2DP = A2DP — high-quality Bluetooth OUTPUT only
-        // .defaultToSpeaker = fallback to speaker when no Bluetooth connected
-        // We need BOTH for glasses: mic input (HFP) + audio output (A2DP)
-        try session.setCategory(
-            .playAndRecord,
-            mode: .voiceChat,
-            options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
-        )
-        try session.setActive(true)
-
+        try apply(.voiceSession)
         // If glasses are connected via Bluetooth, prefer their mic
         routeToBluetoothMicIfAvailable()
+    }
+
+    /// Readies the session for a reply's voice without leaving the voice
+    /// session (no switch to `.playback`, see AudioSessionPolicy).
+    func activateForPlayback() throws {
+        try apply(.replyPlayback)
+    }
+
+    /// Sets the category only when it differs (setting it again while audio runs
+    /// makes every AVAudioEngine reconfigure), then activates the session.
+    private func apply(_ policy: AudioSessionPolicy) throws {
+        let session = AVAudioSession.sharedInstance()
+        if !policy.matches(category: session.category, mode: session.mode, options: session.categoryOptions) {
+            try session.setCategory(policy.category, mode: policy.mode, options: policy.options)
+        }
+        try session.setActive(true)
+    }
+
+    // MARK: - Background keep-alive (issue #51)
+
+    /// Silent output that runs while a session is live. UIBackgroundModes
+    /// `audio` only keeps an app running while it plays or records; between
+    /// replies (thinking, nothing playing, mic stopped) iOS suspended the app
+    /// within seconds of the screen locking, which closed the channel
+    /// WebSocket, so the next reply was never received.
+    private var keepAliveEngine: AVAudioEngine?
+    private var keepAliveWanted = false
+
+    /// Starts the silent output (from the foreground: iOS won't start audio
+    /// from the background). Safe to call again.
+    func startKeepAlive() {
+        keepAliveWanted = true
+        if let engine = keepAliveEngine, engine.isRunning { return }
+        do {
+            try apply(.voiceSession)
+            let engine = keepAliveEngine ?? makeKeepAliveEngine()
+            keepAliveEngine = engine
+            engine.prepare()
+            try engine.start()
+            print("[Audio] Background keep-alive running")
+        } catch {
+            print("[Audio] Background keep-alive failed: \(error.localizedDescription)")
+        }
+    }
+
+    func stopKeepAlive() {
+        keepAliveWanted = false
+        keepAliveEngine?.stop()
+        keepAliveEngine = nil
+    }
+
+    private func makeKeepAliveEngine() -> AVAudioEngine {
+        let engine = AVAudioEngine()
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+        // Zeros, but not flagged as silence: an output flagged silent doesn't
+        // count as playing, and iOS suspends the app anyway.
+        let silence = AVAudioSourceNode(format: format) { _, _, _, buffers in
+            for buffer in UnsafeMutableAudioBufferListPointer(buffers) {
+                if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
+            }
+            return noErr
+        }
+        engine.attach(silence)
+        engine.connect(silence, to: engine.mainMixerNode, format: format)
+        // A route or category change stops the engine: start it again.
+        NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.keepAliveWanted else { return }
+            print("[Audio] Audio configuration changed, restarting keep-alive")
+            self.startKeepAlive()
+        }
+        return engine
     }
 
     /// Route audio input to Bluetooth mic (glasses) if available
@@ -139,6 +201,7 @@ class AudioSessionManager {
                     NotificationCenter.default.post(name: .audioInterruptionEnded, object: nil)
                 }
             }
+            if keepAliveWanted { startKeepAlive() }
         @unknown default:
             break
         }

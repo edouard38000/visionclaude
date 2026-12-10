@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import SwiftUI
 import UIKit
 
 enum VoiceprintStatus: Equatable {
@@ -255,6 +256,10 @@ class SessionViewModel: ObservableObject {
 
     func connect() async {
         errorMessage = nil
+        wantsSession = true
+        // Keeps the app running with the screen locked (issue #51); started
+        // here, in the foreground, since iOS won't start audio from the background.
+        AudioSessionManager.shared.startKeepAlive()
         unreachableBrains = []
         activeBrain = config.brain
 
@@ -286,6 +291,28 @@ class SessionViewModel: ObservableObject {
             }
         } catch {
             print("[Session] Health check failed (channel may still connect via WS): \(error.localizedDescription)")
+        }
+    }
+
+    /// Whether the user wants the session running (Connect pressed, not Disconnect).
+    private var wantsSession = false
+
+    /// Whether the app was in the background since it was last active.
+    private var wasInBackground = false
+
+    /// Back in the foreground after the background: if iOS closed the channel
+    /// meanwhile (it does when it suspends the app), connect again.
+    func scenePhaseChanged(to phase: ScenePhase) {
+        switch phase {
+        case .background:
+            wasInBackground = true
+        case .active:
+            defer { wasInBackground = false }
+            guard wasInBackground, wantsSession, config.brain == .claudeCode, !bridge.isConnected else { return }
+            print("[Session] Back in the foreground without the channel: reconnecting")
+            Task { await connect() }
+        default:
+            break
         }
     }
 
@@ -408,6 +435,8 @@ class SessionViewModel: ObservableObject {
     }
 
     func disconnect() {
+        wantsSession = false
+        AudioSessionManager.shared.stopKeepAlive()
         speechManager.stopListening()
         speechManager.stopSpeaking()
         for glasses in allGlasses { glasses.stop() }

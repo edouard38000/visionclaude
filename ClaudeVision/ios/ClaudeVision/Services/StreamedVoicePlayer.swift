@@ -4,32 +4,21 @@ import os
 
 /// Plays the Reply voice while it is still arriving from the channel server's
 /// /voice/<id> route (spec #2, ticket #7), with dimitris-c/AudioStreaming (MIT).
-/// Tells the caller how it ended, so a reply whose audio never started (server
-/// answered 502, network error, nothing within `startTimeout`) can be spoken
-/// with the phone's own voice instead.
+/// StreamedReply drives it and falls back to the phone's own voice when it
+/// reports no audio.
+///
+/// It plays on the app's one audio session (AudioSessionPolicy.replyPlayback):
+/// it no longer switches the category to `.playback`, which rerouted glasses on
+/// their HFP route and ended the session that keeps the app running in the
+/// background (issue #51).
 @MainActor
-final class StreamedVoicePlayer: NSObject {
-    enum Outcome {
-        /// Audio played (to the end, or until the stream broke after starting).
-        case played
-        /// No audio ever played: the caller should use the phone's own voice.
-        case failed
-        /// `stop()` was called.
-        case stopped
-    }
-
+final class StreamedVoicePlayer: NSObject, VoiceStream {
     static let shared = StreamedVoicePlayer()
-
-    /// How long to wait for the first audio before giving up on the stream.
-    /// Longer than the server's two model attempts (4 s each, voice.ts).
-    var startTimeout: TimeInterval = 10
 
     private let player = AudioPlayer()
     private var currentURL: URL?
-    private var started = false
-    private var completion: ((Outcome) -> Void)?
-    private var startTimer: Timer?
-    /// Bumped on every play, so an error raised for an older reply is ignored.
+    private var events: (@MainActor (VoiceStreamEvent) -> Void)?
+    /// Bumped on every start, so an error raised for an older reply is ignored.
     /// Locked because AudioStreaming may call the delegate off the main thread.
     private nonisolated let generation = OSAllocatedUnfairLock(initialState: 0)
 
@@ -38,51 +27,34 @@ final class StreamedVoicePlayer: NSObject {
         player.delegate = self
     }
 
-    func play(url: URL, headers: [String: String], completion: @escaping (Outcome) -> Void) {
+    func start(url: URL, headers: [String: String],
+               events: @escaping @MainActor (VoiceStreamEvent) -> Void) throws {
         // A new reply ends the one still playing; stopping it first keeps the old
         // stream's late errors from landing on the new one.
-        if self.completion != nil { player.stop() }
-        finish(.stopped)
+        stop()
+        try AudioSessionManager.shared.activateForPlayback()
         generation.withLock { $0 += 1 }
         currentURL = url
-        started = false
-        self.completion = completion
-
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-            try session.setActive(true)
-        } catch {
-            print("[StreamedVoice] Audio session error: \(error)")
-            finish(.failed)
-            return
-        }
-
-        startTimer = Timer.scheduledTimer(withTimeInterval: startTimeout, repeats: false) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, !self.started, self.completion != nil else { return }
-                print("[StreamedVoice] No audio after \(self.startTimeout)s")
-                self.player.stop()
-                self.finish(.failed)
-            }
-        }
-        print("[StreamedVoice] Streaming \(url.path)")
+        self.events = events
+        print("[StreamedVoice] Streaming \(url.scheme ?? "?")://\(url.host ?? "?")\(url.port.map { ":\($0)" } ?? "")\(url.path)")
         player.play(url: url, headers: headers)
     }
 
     func stop() {
-        guard completion != nil else { return }
+        guard events != nil else { return }
+        events = nil
+        currentURL = nil
         player.stop()
-        finish(.stopped)
     }
 
-    private func finish(_ outcome: Outcome) {
-        startTimer?.invalidate()
-        startTimer = nil
-        guard let completion else { return }
-        self.completion = nil
-        currentURL = nil
-        completion(outcome)
+    private func send(_ event: VoiceStreamEvent) {
+        guard let events else { return }
+        if event != .started {
+            self.events = nil
+            currentURL = nil
+            if event == .failed { player.stop() }
+        }
+        events(event)
     }
 
     /// Whether a delegate call is about the reply now playing (not an older one).
@@ -95,10 +67,8 @@ extension StreamedVoicePlayer: AudioPlayerDelegate {
     nonisolated func audioPlayerDidStartPlaying(player: AudioPlayer, with entryId: AudioEntryId) {
         Task { @MainActor in
             guard self.isCurrent(entryId) else { return }
-            self.started = true
-            self.startTimer?.invalidate()
-            self.startTimer = nil
             print("[StreamedVoice] First audio playing")
+            self.send(.started)
         }
     }
 
@@ -111,7 +81,8 @@ extension StreamedVoicePlayer: AudioPlayerDelegate {
     ) {
         Task { @MainActor in
             guard self.isCurrent(entryId) else { return }
-            self.finish(self.started ? .played : .failed)
+            print("[StreamedVoice] Finished (\(stopReason), \(String(format: "%.1f", progress)) s)")
+            self.send(stopReason == .error ? .failed : .ended)
         }
     }
 
@@ -119,10 +90,9 @@ extension StreamedVoicePlayer: AudioPlayerDelegate {
         // The error carries no entry id: tie it to the reply playing when it was raised.
         let raisedFor = generation.withLock { $0 }
         Task { @MainActor in
-            guard self.completion != nil, raisedFor == self.generation.withLock({ $0 }) else { return }
+            guard raisedFor == self.generation.withLock({ $0 }) else { return }
             print("[StreamedVoice] Error: \(error.localizedDescription)")
-            self.player.stop()
-            self.finish(self.started ? .played : .failed)
+            self.send(.failed)
         }
     }
 
