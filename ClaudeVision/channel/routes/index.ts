@@ -1,12 +1,14 @@
 // The HTTP routes, tried in order: the first that answers wins. The order is
 // part of the behaviour (e.g. the token check runs before /upload, /message,
-// /files/ and the CORS preflight), so keep it when adding one.
+// /files/ and the CORS preflight, and the local-only guard before /, /token and
+// /local-ip), so keep it when adding one.
 import type { Server } from 'bun'
 import { checkAuth, unauthorized } from '../auth'
 import { activityRoute } from './activity'
 import { filesRoute } from './files'
 import { healthRoute, localIpRoute } from './health'
 import { messageRoute, uploadRoute } from './inbound'
+import { localOnlyGuard } from './local-only'
 import { onboardingRoute } from './onboarding'
 import { corsRoute, statusPageRoute } from './page'
 import { type Route, UPGRADED } from './route'
@@ -27,6 +29,7 @@ const authGuard: Route = (req, url) =>
 const routes: Route[] = [
   socketRoute,
   healthRoute,
+  localOnlyGuard,
   localIpRoute,
   tokenRoute,
   authGuard,
