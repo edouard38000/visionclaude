@@ -8,7 +8,8 @@
 // `bun server/src/ollama-setup.ts <command>`:
 //
 //   pick  [--ram-gb N] [--vram-gb N] [--platform P] [--arch A]
-//         prints "<model>\t<why>"; the flags replace detection (for dry runs and tests)
+//         prints "<model>\t<why>"; the flags replace detection (for dry runs and tests).
+//         Too small for any model: prints "\t<why>" and exits 3
 //   env   --file PATH --model M [--dry-run]
 //         adds ollama to BRAIN_CHOICES and sets OLLAMA_MODEL (BRAIN=ollama too when
 //         no other Brain is set up); --dry-run prints the new file instead
@@ -21,73 +22,11 @@ import { OpenAICompatibleBrain, OPENAI_PRESETS } from "./brains/openai-compatibl
 import type { MCPManager } from "./mcp-manager.js";
 
 // ── Model choice ──
-// Model names and download sizes from ollama.com/library/gemma4/tags, checked
-// 2026-12-09 (Gemma 4 is the model docs.ollama.com/capabilities/vision uses).
-// PLACEHOLDER: the default comes from the test script (#12) once it has run on
-// Edouard's Mac and a Windows PC; until then these tiers are a reasoned guess.
-
-export interface ModelTier {
-  model: string;
-  /** Smallest memory (GB) this tier is picked for. */
-  minGb: number;
-  /** Download size, for the README and the setup prompt. */
-  download: string;
-}
-
-/** Tiers by RAM, for a Mac (unified memory) or a computer without a usable GPU. */
-export const RAM_TIERS: ModelTier[] = [
-  { model: "gemma4:e2b", minGb: 0, download: "~5 GB" },
-  { model: "gemma4:e4b", minGb: 16, download: "~7 GB" },
-  { model: "gemma4:26b", minGb: 32, download: "~17 GB" },
-];
-
-/** Tiers by graphics card memory (Windows or Linux with an NVIDIA or AMD card). */
-export const VRAM_TIERS: ModelTier[] = [
-  { model: "gemma4:e2b", minGb: 0, download: "~5 GB" },
-  { model: "gemma4:e4b", minGb: 10, download: "~7 GB" },
-  { model: "gemma4:26b", minGb: 20, download: "~17 GB" },
-];
-
-/** A graphics card with less than this is ignored: the model runs on the CPU. */
-export const MIN_USEFUL_VRAM_GB = 6;
-/** Without a GPU (not Apple Silicon, no usable card), bigger models answer too slowly. */
-const CPU_ONLY_MAX = "gemma4:e4b";
-
-export interface Hardware {
-  platform: string;
-  arch: string;
-  ramGb: number;
-  /** Dedicated graphics memory, when a card was found. */
-  vramGb?: number;
-}
-
-export interface ModelChoice {
-  model: string;
-  why: string;
-}
-
-function tierFor(tiers: ModelTier[], gb: number): ModelTier {
-  return [...tiers].reverse().find((t) => gb >= t.minGb) ?? tiers[0];
-}
-
-function gb(n: number): string {
-  return `${Math.round(n)} GB`;
-}
-
-/** The vision model that suits `hw`. */
-export function pickModel(hw: Hardware): ModelChoice {
-  const appleSilicon = hw.platform === "darwin" && hw.arch === "arm64";
-  if (appleSilicon) {
-    return { model: tierFor(RAM_TIERS, hw.ramGb).model, why: `${gb(hw.ramGb)} unified memory (Apple Silicon)` };
-  }
-  if (hw.vramGb !== undefined && hw.vramGb >= MIN_USEFUL_VRAM_GB) {
-    return { model: tierFor(VRAM_TIERS, hw.vramGb).model, why: `${gb(hw.vramGb)} graphics memory` };
-  }
-  let tier = tierFor(RAM_TIERS, hw.ramGb);
-  const capIndex = RAM_TIERS.findIndex((t) => t.model === CPU_ONLY_MAX);
-  if (RAM_TIERS.indexOf(tier) > capIndex) tier = RAM_TIERS[capIndex];
-  return { model: tier.model, why: `${gb(hw.ramGb)} RAM, no usable GPU (runs on the CPU)` };
-}
+// The table lives in model-table.ts, shared with the app's onboarding (#35).
+import { MIN_USEFUL_VRAM_GB, pickModel, RAM_TIERS, VRAM_TIERS } from "./model-table.js";
+import type { Hardware, ModelChoice, ModelTier } from "./model-table.js";
+export { MIN_USEFUL_VRAM_GB, pickModel, RAM_TIERS, VRAM_TIERS };
+export type { Hardware, ModelChoice, ModelTier };
 
 type Run = (cmd: string[]) => string | undefined;
 
@@ -131,32 +70,9 @@ export function detectHardware(run: Run = runCommand): Hardware {
   };
 }
 
-// ── server/.env ──
-
-/** `text` (a .env file) with the Ollama Brain added. Other lines are kept as they are. */
-export function withOllama(text: string, model: string): string {
-  const lines = text.length ? text.replace(/\r?\n$/, "").split(/\r?\n/) : [];
-  const get = (key: string) => {
-    const line = lines.find((l) => l.startsWith(`${key}=`));
-    return line === undefined ? undefined : line.slice(key.length + 1).trim();
-  };
-  const set = (key: string, value: string) => {
-    const i = lines.findIndex((l) => l.startsWith(`${key}=`));
-    if (i >= 0) lines[i] = `${key}=${value}`;
-    else lines.push(`${key}=${value}`);
-  };
-
-  const choices = (get("BRAIN_CHOICES") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
-  if (!choices.map((c) => c.toLowerCase()).includes("ollama")) choices.push("ollama");
-  set("BRAIN_CHOICES", choices.join(","));
-  set("OLLAMA_MODEL", model);
-
-  // BRAIN defaults to anthropic, which needs a key: without one the gateway would
-  // not start, so Ollama answers first.
-  const key = get("ANTHROPIC_API_KEY");
-  if (!get("BRAIN") && (!key || key === "sk-ant-...")) set("BRAIN", "ollama");
-  return lines.join("\n") + "\n";
-}
+// ── server/.env ── (in ollama-env.ts, shared with the onboarding routes)
+import { withOllama } from "./ollama-env.js";
+export { withOllama };
 
 // ── Health check ──
 
@@ -286,8 +202,9 @@ export async function main(argv: string[]): Promise<number> {
       vramGb: vram ?? (ram === undefined ? detectVramGb(platform) : undefined),
     };
     const choice = pickModel(hw);
-    console.log(`${choice.model}\t${choice.why}`);
-    return 0;
+    // Too small for any model: an empty model, the reason, and exit 3.
+    console.log(`${choice.model ?? ""}\t${choice.why}`);
+    return choice.model ? 0 : 3;
   }
   if (command === "env") {
     const file = arg(rest, "file");

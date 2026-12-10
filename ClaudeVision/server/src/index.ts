@@ -2,7 +2,10 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { MCPManager } from "./mcp-manager.js";
-import { createBrainSet, DEFAULT_BRAIN, DEFAULT_CLAUDE_MODEL } from "./brain.js";
+import { brainEnv, createBrain, createBrainSet, DEFAULT_BRAIN, DEFAULT_CLAUDE_MODEL } from "./brain.js";
+import { DEFAULT_OLLAMA_BASE, handleOnboarding, liveProbe, PullJobs } from "./onboarding.js";
+import type { OnboardingContext } from "./onboarding.js";
+import type { Request as ExpressRequest, Response as ExpressResponse, NextFunction } from "express";
 import { ConversationStore } from "./conversation.js";
 import { SkillLoader } from "./skill-loader.js";
 import { gatewayAuth, rateLimiter, RequestQueue } from "./middleware.js";
@@ -83,6 +86,33 @@ async function main() {
 
   // ── Security middleware ──
   app.use(gatewayAuth());    // Optional API key auth (set GATEWAY_API_KEY in .env)
+
+  // ── First-run onboarding (#35): before the rate limit, since the app reads
+  // the download's progress every couple of seconds ──
+  const ollamaBase = process.env.OLLAMA_HOST_URL || DEFAULT_OLLAMA_BASE;
+  const onboarding: OnboardingContext = {
+    probe: () => liveProbe(ollamaBase),
+    jobs: new PullJobs({ base: ollamaBase, fetch: globalThis.fetch.bind(globalThis) }),
+    envFile: process.env.ONBOARDING_ENV_FILE || ".env",
+    onUseModel: (model) => {
+      // The Ollama Brain answers from now on, without a restart.
+      process.env.OLLAMA_MODEL = model;
+      const env = brainEnv("ollama", { ...process.env, OLLAMA_MODEL: model }, false);
+      brains.offer("ollama", createBrain("ollama", { mcpManager, config, env }), model, true);
+    },
+  };
+  app.use("/onboarding", (req: ExpressRequest, res: ExpressResponse, next: NextFunction) => {
+    const request = new Request(`http://gateway${req.originalUrl}`, {
+      method: req.method,
+      headers: { "content-type": "application/json" },
+      body: req.method === "GET" || req.method === "HEAD" ? undefined : JSON.stringify(req.body ?? {}),
+    });
+    handleOnboarding(request, onboarding).then(async (answer) => {
+      if (!answer) return next();
+      res.status(answer.status).type("application/json").send(await answer.text());
+    }, next);
+  });
+
   app.use(rateLimiter(30));  // 30 requests per minute per IP
 
   // ── Routes ──
