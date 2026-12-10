@@ -109,7 +109,8 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v === undefined || k.startsWith("ANTHROPIC_") || k === "GATEWAY_API_KEY") continue;
+    if (v === undefined) continue;
+    if (/^(ANTHROPIC_|OPENAI_|GEMINI_|OLLAMA_|LMSTUDIO_|CODEX_|BRAIN|CLAUDE_MODEL|ONBOARDING_)/.test(k) || k === "GATEWAY_API_KEY") continue;
     env[k] = v;
   }
   Object.assign(env, {

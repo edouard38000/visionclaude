@@ -401,8 +401,8 @@ async function bodyOf(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
-function tableModel(model: unknown): ModelTier | undefined {
-  return typeof model === "string" ? tierOf(model) : undefined;
+function tableModel(model: unknown, machine: SpecProbe): ModelTier | undefined {
+  return typeof model === "string" ? tierOf(model, machine) : undefined;
 }
 
 /** The onboarding routes; null when `req` is not one of them. */
@@ -422,7 +422,8 @@ export async function handleOnboarding(req: Request, ctx: OnboardingContext): Pr
 
   if (path === "/onboarding/pull" && req.method === "POST") {
     const body = await bodyOf(req);
-    const tier = tableModel(body.model);
+    const probe = ctx.probe();
+    const tier = tableModel(body.model, probe);
     if (!tier) return problem(400, "download", `${String(body.model)} is not in the model table`);
     const job = ctx.jobs.status(tier.model);
     if (job.state === "pulling" || job.state === "done") return json(job, 202);
@@ -433,7 +434,6 @@ export async function handleOnboarding(req: Request, ctx: OnboardingContext): Pr
       return problem(409, "download", `confirm the ${tier.download} download first`, { downloadBytes: tier.downloadBytes });
     }
 
-    const probe = ctx.probe();
     const ollama = await ollamaState(probe.ollamaBase, probe.run, probe.fetch);
     if (!ollama.running) {
       return problem(

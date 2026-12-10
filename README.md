@@ -297,7 +297,7 @@ The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and op
 
 `GET /config` lists them (`brains`: name, vision, tools, and `local` when it runs on the computer) and names the one answering (`brain`). `POST /config {"brain": "ollama"}` switches it, with that Brain's own model.
 
-In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only answers come with a later ticket, so today the app says no Brain can be reached. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
+In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only means the iPhone answers by itself, with no computer: simple questions about the Frame, in 1 to 3 spoken sentences. It runs Apple's on-device model when Apple Intelligence is on and ready, and otherwise Qwen2-VL 2B (4-bit) with MLX, a 1.26 GB download you start once, while online, in Settings → Phone-only Brain (it shows the size and asks first; a question never starts the download). It needs iOS 27 or later; on older iOS, or before the download, the app says no Brain can be reached. Phone-only can also be picked as the Brain in Settings. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
 
 #### Local model on the computer (Ollama)
 
@@ -321,15 +321,17 @@ cd ClaudeVision && bun server/src/ollama-setup.ts check --model gemma4:e4b
 
 | Machine | Measured by | Model | Download |
 |---|---|---|---|
-| Mac with Apple Silicon, under 16 GB | unified memory | `gemma4:e2b` | ~5 GB |
-| Mac with Apple Silicon, 16–31 GB | unified memory | `gemma4:e4b` | ~7 GB |
-| Mac with Apple Silicon, 32 GB or more | unified memory | `gemma4:26b` | ~17 GB |
-| PC with a graphics card of 6–9 GB | graphics memory | `gemma4:e2b` | ~5 GB |
-| PC with a graphics card of 10–19 GB | graphics memory | `gemma4:e4b` | ~7 GB |
-| PC with a graphics card of 20 GB or more | graphics memory | `gemma4:26b` | ~17 GB |
-| No usable GPU (Intel Mac, PC without a 6 GB card) | RAM | `gemma4:e2b` under 16 GB, else `gemma4:e4b` | ~5–7 GB |
+| Mac with Apple Silicon, under 16 GB | unified memory | `gemma4:e2b` | ~7.5 GB |
+| Mac with Apple Silicon, 16–31 GB | unified memory | `gemma4:e4b` | ~9.5 GB |
+| Mac with Apple Silicon, 32 GB or more | unified memory | `gemma4:26b` | ~16 GB |
+| PC with a graphics card of 6–9 GB | graphics memory | `gemma4:e2b` | ~4.6 GB |
+| PC with a graphics card of 10–19 GB | graphics memory | `gemma4:e4b` | ~6.6 GB |
+| PC with a graphics card of 20 GB or more | graphics memory | `gemma4:26b` | ~19 GB |
+| No usable GPU (Intel Mac, PC without a 6 GB card) | RAM | `gemma4:e2b` under 16 GB, else `gemma4:e4b` | ~4.6–6.6 GB |
 
-These are a placeholder: the test script (#12) sets the default once it has run on a real Mac and Windows PC. Graphics memory comes from `nvidia-smi`, or on Windows from the AMD/Intel driver. You can answer "n" at the suggestion and type any Ollama model with vision.
+The size is what `ollama pull` downloads, and the disk space the model then takes. On a Mac with Apple Silicon, Ollama pulls the model's MLX build, which is bigger (`gemma4:e4b` takes 9.5 GB there); every other computer gets the GGUF build that ollama.com lists first. Sizes checked on 10 Dec 2026 against Ollama's registry; Ollama can change a tag's build, so `ollama list` shows the real size after the pull.
+
+The models are a placeholder: the test script (#12) sets the default once it has run on a real Mac and Windows PC. Graphics memory comes from `nvidia-smi`, or on Windows from the AMD/Intel driver. You can answer "n" at the suggestion and type any Ollama model with vision.
 
 To see what the step would do without installing, downloading or writing anything: `./setup.sh --ollama-only --dry-run` (`.\setup.ps1 -OllamaOnly -DryRun`). Add `--ram-gb 8` / `--vram-gb 12` (`-RamGb`, `-VramGb`) to try other machines, and `--yes` (`-Yes`) to accept every default.
 
@@ -393,7 +395,16 @@ Do these once, with internet:
 ### Step by step: Mac
 
 1. Start Ollama (the menu bar app, or `ollama serve` in a terminal).
-2. Start the gateway: `cd ClaudeVision/server && npm start`. It listens on port `18790` on every network.
+2. Start the gateway:
+
+   ```bash
+   cd ClaudeVision/server
+   npm install        # first time only
+   npm run build      # first time, and after each git pull
+   npm start
+   ```
+
+   `npm start` runs the built gateway (`dist/`), which a fresh clone doesn't have yet; `ClaudeVision/start.sh`, if the full setup wrote it, installs and builds first when `node_modules` or `dist` is missing (it doesn't rebuild after a pull). The gateway listens on port `18790` on every network.
 3. Join the network the phone uses:
    - **A Wi-Fi with no internet** (a travel router, or your home Wi-Fi with its internet down): join it on the Mac and on the iPhone.
    - **The phone's hotspot:** on the iPhone, Settings → Personal Hotspot → **Allow Others to Join** (and **Maximize Compatibility** if the Mac doesn't see it). On the Mac, pick the iPhone in the Wi-Fi menu.
@@ -404,7 +415,16 @@ Do these once, with internet:
 ### Step by step: Windows
 
 1. Start Ollama (it runs in the system tray after install; or `ollama serve` in PowerShell).
-2. Start the gateway: `cd ClaudeVision\server; npm start` (or the `start.ps1` that `setup.ps1` wrote). It listens on port `18790`.
+2. Start the gateway:
+
+   ```powershell
+   cd ClaudeVision\server
+   npm install        # first time only
+   npm run build      # first time, and after each git pull
+   npm start
+   ```
+
+   `npm start` runs the built gateway (`dist\`), which a fresh clone doesn't have yet; the `start.ps1` that `setup.ps1` wrote installs and builds first when `node_modules` or `dist` is missing (it doesn't rebuild after a pull). The gateway listens on port `18790`.
 3. Join the network the phone uses:
    - **A Wi-Fi with no internet:** join it on the PC and on the iPhone.
    - **The phone's hotspot:** on the iPhone, Settings → Personal Hotspot → **Allow Others to Join**, and turn on **Maximize Compatibility** (many PCs only see the 2.4 GHz hotspot). On the PC, pick the iPhone from the Wi-Fi list.
