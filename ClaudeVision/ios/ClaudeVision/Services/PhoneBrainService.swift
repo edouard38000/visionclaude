@@ -84,6 +84,12 @@ final class PhoneBrainService: ObservableObject {
         }
     }
 
+    /// Apple's model on this phone, for the onboarding's phone check (#35).
+    static func currentAppleModelState() -> AppleModelState {
+        guard #available(iOS 27.0, *) else { return .deviceNotEligible }
+        return appleModelState()
+    }
+
     @available(iOS 27.0, *)
     private static func appleModelState() -> AppleModelState {
         let model = SystemLanguageModel.default

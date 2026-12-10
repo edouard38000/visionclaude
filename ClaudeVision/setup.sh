@@ -441,8 +441,13 @@ setup_ollama() {
     local pick_args=(pick)
     [[ -n "$OLLAMA_RAM_GB" ]] && pick_args+=(--ram-gb "$OLLAMA_RAM_GB")
     [[ -n "$OLLAMA_VRAM_GB" ]] && pick_args+=(--vram-gb "$OLLAMA_VRAM_GB")
-    local picked model why
-    if ! picked=$(bun "$helper" "${pick_args[@]}"); then
+    local picked model why status=0
+    picked=$(bun "$helper" "${pick_args[@]}") || status=$?
+    if [[ $status -eq 3 ]]; then
+        # Too small for any model of the table (server/src/model-table.ts)
+        print_warn "No local model fits this computer: ${picked#*$'\t'}"
+        return 0
+    elif [[ $status -ne 0 ]]; then
         print_fail "Could not pick a model"
         return 0
     fi

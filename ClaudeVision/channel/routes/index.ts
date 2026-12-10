@@ -7,6 +7,7 @@ import { activityRoute } from './activity'
 import { filesRoute } from './files'
 import { healthRoute, localIpRoute } from './health'
 import { messageRoute, uploadRoute } from './inbound'
+import { onboardingRoute } from './onboarding'
 import { corsRoute, statusPageRoute } from './page'
 import { type Route, UPGRADED } from './route'
 import { sendSmsRoute } from './sms'
@@ -17,9 +18,9 @@ import { voiceRoute } from './voice'
 
 export { socketHandler } from './socket'
 
-/** Token check for /upload, /message and /files/ (bearer header or ?token=). */
+/** Token check for /upload, /message, /files/ and /onboarding/ (bearer header or ?token=). */
 const authGuard: Route = (req, url) =>
-  ['/upload', '/message', '/files/'].some(p => url.pathname.startsWith(p)) && !checkAuth(req)
+  ['/upload', '/message', '/files/', '/onboarding/'].some(p => url.pathname.startsWith(p)) && !checkAuth(req)
     ? unauthorized()
     : null
 
@@ -30,6 +31,7 @@ const routes: Route[] = [
   tokenRoute,
   authGuard,
   filesRoute,
+  onboardingRoute,
   uploadRoute,
   messageRoute,
   voiceRoute,

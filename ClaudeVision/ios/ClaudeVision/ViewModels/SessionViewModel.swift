@@ -103,6 +103,8 @@ class SessionViewModel: ObservableObject {
     let speechManager: SpeechManager
     /// The phone-only Brain (#32), the last step of the fallback order.
     let phoneBrain = PhoneBrainService()
+    /// The onboarding's test question (#35), waiting for the channel's reply.
+    private var pendingTestReply: CheckedContinuation<String, Error>?
     private let replyVoice: ReplyVoice
     private var cancellables = Set<AnyCancellable>()
     /// The one watcher for the current reply's end; a newer reply replaces it.
@@ -154,6 +156,10 @@ class SessionViewModel: ObservableObject {
         bridge.onReply = { [weak self] text, audioUrl in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if let pending = self.pendingTestReply {
+                    self.pendingTestReply = nil
+                    pending.resume(returning: text)
+                }
 
                 self.transcript.append(TranscriptMessage(role: .assistant, text: text))
                 self.isProcessing = false
@@ -792,6 +798,63 @@ class SessionViewModel: ObservableObject {
                 guard let self, self.isConnected, self.state == .speaking else { return }
                 self.startListening()
             }
+    }
+
+    // MARK: - Onboarding test question (#35)
+
+    /// Connects with the Brain onboarding just set, asks one question with a
+    /// picture, and speaks the answer. A failure names the step to fix.
+    func testQuestion() async throws -> String {
+        let question = "What colour fills this picture? Answer in one word."
+        let picture = Self.testPicture()
+        await connect()
+        switch config.brain {
+        case .phone:
+            await phoneBrain.refresh()
+            guard phoneBrain.isReady else {
+                throw OnboardingProblem(step: .phone, message: "The phone model isn't on this phone yet: download it, then try again.")
+            }
+            let answer = try await phoneBrain.answer(question: question, modeName: "Test", modeContext: "", jpeg: picture)
+            speechManager.speak(answer)
+            return answer
+        case .gateway:
+            guard let reply = await gatewayReply(text: question, images: [picture]) else {
+                throw OnboardingProblem(
+                    step: .findComputer,
+                    message: errorMessage ?? "No Brain on the computer answered: check the computer is on and the server runs."
+                )
+            }
+            speechManager.speak(reply.text)
+            return reply.text
+        case .claudeCode:
+            // The channel speaks the reply itself (onReply).
+            return try await channelTestReply(question, picture: picture)
+        }
+    }
+
+    private func channelTestReply(_ question: String, picture: Data) async throws -> String {
+        for _ in 0..<40 where !bridge.isConnected {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        guard bridge.isConnected else {
+            throw OnboardingProblem(
+                step: .findComputer,
+                message: "Claude Code's channel didn't connect: start Claude Code with the VisionClaude channel on the computer."
+            )
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            pendingTestReply = continuation
+            bridge.sendMessage(text: question, image: picture, source: "iphone")
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 90_000_000_000)
+                guard let self, let pending = self.pendingTestReply else { return }
+                self.pendingTestReply = nil
+                pending.resume(throwing: OnboardingProblem(
+                    step: .findComputer,
+                    message: "Claude Code got the question but didn't answer within 90 s: check its session on the computer."
+                ))
+            }
+        }
     }
 
     func resetConversation() async {

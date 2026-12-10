@@ -330,6 +330,11 @@ function Set-Ollama {
     if ($RamGb -gt 0) { $pickArgs += @('--ram-gb', "$RamGb") }
     if ($VramGb -ge 0) { $pickArgs += @('--vram-gb', "$VramGb") }
     $picked = & bun $helper @pickArgs
+    if ($LASTEXITCODE -eq 3) {
+        # Too small for any model of the table (server\src\model-table.ts)
+        Write-Warn "No local model fits this PC: $("$picked".Split("`t", 2)[1])"
+        return
+    }
     if ($LASTEXITCODE -ne 0 -or -not $picked) { Write-Fail 'Could not pick a model'; return }
     $model, $why = "$picked".Split("`t", 2)
     Write-Info "Suggested model: $model ($why)"

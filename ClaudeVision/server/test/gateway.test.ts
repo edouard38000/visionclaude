@@ -5,7 +5,7 @@
 // HOME and the working directory are a temp dir, so no real config, .env or
 // skills are read. Run with `bun test` from ClaudeVision/server.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import type { Subprocess } from "bun";
@@ -122,6 +122,7 @@ beforeAll(async () => {
     CLAUDE_MODEL: MODEL,
     ANTHROPIC_API_KEY: "test-key-not-real",
     ANTHROPIC_BASE_URL: `http://127.0.0.1:${stub.port}`,
+    OLLAMA_HOST_URL: "http://127.0.0.1:9", // onboarding (#35): no real Ollama
   });
 
   gatewayEnv = env;
@@ -343,4 +344,37 @@ test("BRAIN picks the Brain; an unknown one stops the gateway at startup", async
   const stderr = await new Response(proc.stderr).text();
   expect(stderr).toContain('Unknown BRAIN "no-such-brain"');
   expect(stderr).toContain("Known Brains: anthropic");
+});
+
+// ── First-run onboarding (#35) ──
+
+test("/onboarding/specs reports the computer and the model the table picks", async () => {
+  const res = await fetch(`${base}/onboarding/specs`);
+  expect(res.status).toBe(200);
+  const specs = (await res.json()) as Json;
+  expect(specs.platform).toBe(process.platform);
+  expect(specs.ramGb).toBeGreaterThan(0);
+  expect(specs.ollama.running).toBe(false);
+  expect(specs.setupCommand).toContain("setup");
+});
+
+test("/onboarding/pull refuses until Ollama runs, and /onboarding/use offers the Ollama Brain live", async () => {
+  const pull = await fetch(`${base}/onboarding/pull`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "gemma4:e2b", confirmedBytes: 10 * 1024 ** 3 }),
+  });
+  expect(pull.status).toBe(503);
+  expect(((await pull.json()) as Json).step).toBe("ollama");
+
+  const use = await fetch(`${base}/onboarding/use`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "gemma4:e2b" }),
+  });
+  expect(use.status).toBe(200);
+  const config = (await (await fetch(`${base}/config`)).json()) as Json;
+  expect(config.brains.map((b: Json) => b.name)).toContain("ollama");
+  expect(config.brains.find((b: Json) => b.name === "ollama").local).toBe(true);
+  expect(readFileSync(join(tempDir, ".env"), "utf8")).toContain("OLLAMA_MODEL=gemma4:e2b");
 });

@@ -42,6 +42,9 @@ beforeAll(async () => {
     VISIONCLAUDE_TOKEN: TOKEN,
     VISIONCLAUDE_NO_BROWSER: '1',
     ELEVENLABS_API_KEY: '', // no paid calls: TTS stays off
+    // Onboarding (#35): no real Ollama, no real server/.env
+    OLLAMA_HOST_URL: 'http://127.0.0.1:9',
+    ONBOARDING_ENV_FILE: join(stateDir, 'server.env'),
   })
   client = new Client({ name: 'visionclaude-test', version: '0.0.0' })
   client.fallbackNotificationHandler = async n => {
@@ -489,4 +492,34 @@ test('websocket ignores blank messages and bad JSON', async () => {
   expect(seenNotes.slice(before).map(n => n.meta.message_id)).toEqual(['ws-after'])
   expect(messages).toEqual([{ type: 'status', status: 'connected' }])
   ws.close()
+})
+
+// ── First-run onboarding (#35) ──
+
+test('onboarding: the spec report needs the token and reports this computer', async () => {
+  const base = `http://127.0.0.1:${port}`
+  expect((await fetch(`${base}/onboarding/specs`)).status).toBe(401)
+  const res = await fetch(`${base}/onboarding/specs`, { headers: { authorization: `Bearer ${TOKEN}` } })
+  expect(res.status).toBe(200)
+  const specs = (await res.json()) as Record<string, any>
+  expect(specs.platform).toBe(process.platform)
+  expect(specs.ramGb).toBeGreaterThan(0)
+  expect(typeof specs.os).toBe('string')
+  expect(typeof specs.chip).toBe('string')
+  expect(Array.isArray(specs.gpus)).toBe(true)
+  expect(specs.freeDiskGb).toBeGreaterThanOrEqual(0)
+  expect(specs.ollama.running).toBe(false) // nothing listens on port 9
+  expect(typeof specs.recommendation.why).toBe('string')
+})
+
+test('onboarding: the Ollama Brain is written to the gateway .env', async () => {
+  const res = await fetch(`http://127.0.0.1:${port}/onboarding/use`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'gemma4:e2b' }),
+  })
+  expect(res.status).toBe(200)
+  const env = readFileSync(join(stateDir, 'server.env'), 'utf8')
+  expect(env).toContain('OLLAMA_MODEL=gemma4:e2b')
+  expect(env).toContain('BRAIN_CHOICES=ollama')
 })

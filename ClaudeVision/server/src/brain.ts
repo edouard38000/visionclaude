@@ -173,6 +173,14 @@ export class BrainSet {
     }));
   }
 
+  /** Offers `brain` from now on (replacing one of the same name), e.g. the
+   * Ollama Brain the app's onboarding just set up (#35). */
+  offer(name: string, brain: Brain, model: string, local: boolean): void {
+    const k = key(name);
+    this.offered.set(k, { brain, model, local });
+    if (k === this.active) this.config.model = model;
+  }
+
   /** Makes `name` answer from the next reply on, with its own model. */
   use(name: string): void {
     const k = key(name);
