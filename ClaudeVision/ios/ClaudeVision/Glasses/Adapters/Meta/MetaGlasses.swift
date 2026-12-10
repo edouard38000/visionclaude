@@ -200,7 +200,7 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
         glassesName = device.nameOrId()
         switch device.compatibility() {
         case .deviceUpdateRequired:
-            connectionStatus = .error("Your glasses need a software update. Update them in the Meta AI app.")
+            connectionStatus = .error("The glasses' own software needs an update, not the Meta AI app. In Meta AI, go to Devices → your glasses → Settings → software update.")
         case .sdkUpdateRequired:
             connectionStatus = .error("These glasses need a newer VisionClaude. Update the app.")
         default:
@@ -465,14 +465,14 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
             case .thermalCritical, .thermalEmergency: return "The glasses are too hot. Let them cool down."
             case .batteryCritical: return "The glasses' battery is too low. Charge them."
             case .peakPowerShutdown: return "The glasses are at their power limit. Try again in a moment."
-            case .datAppOnTheGlassesUpdateRequired: return "Your glasses need a Meta software update. Opening Meta AI..."
+            case .datAppOnTheGlassesUpdateRequired: return "The glasses' own software needs an update, not the Meta AI app. Opening Meta AI. Go to Devices → your glasses → Settings → software update."
             case .insufficientSDKVersion: return "These glasses need a newer VisionClaude. Update the app."
             case .dwaUnavailable: return "The glasses' app isn't available. Check the Meta AI app."
             default: return "Glasses session error: \(error.localizedDescription)"
             }
         case let error as RegistrationError:
             switch error {
-            case .unauthorized: return "Meta hasn't authorized VisionClaude for your glasses. Turn on Developer Mode in the Meta AI app, then try again."
+            case .unauthorized: return "Meta hasn't authorized VisionClaude for your glasses. Turn on Developer Mode in the Meta AI app, then try again. Developer Mode needs your Meta account connected in the Wearables Developer Center, after Meta checks your ID."
             case .metaAINotInstalled: return "Install the Meta AI app to connect the glasses."
             case .networkUnavailable: return "No internet. Connect to register with Meta AI."
             case .alreadyRegistered: return "Already connected to Meta AI."

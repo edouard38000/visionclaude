@@ -196,6 +196,10 @@ final class MetaGlassesContractTests: XCTestCase {
     func testNewDAT11ErrorsHaveWearerMessages() {
         XCTAssertEqual(MetaGlasses.message(for: DeviceSessionError.notRegistered), MetaGlasses.notRegisteredMessage)
         XCTAssertTrue(MetaGlasses.message(for: RegistrationError.unauthorized).contains("Developer Mode"))
+        XCTAssertTrue(MetaGlasses.message(for: RegistrationError.unauthorized).contains("Developer Center"))
+        let update = MetaGlasses.message(for: DeviceSessionError.datAppOnTheGlassesUpdateRequired)
+        XCTAssertTrue(update.contains("glasses' own software"), "says the glasses need the update, not the app")
+        XCTAssertTrue(update.contains("Devices → your glasses → Settings → software update"))
         XCTAssertTrue(MetaGlasses.message(for: StreamError.thermalHot).contains("too hot"))
         XCTAssertTrue(MetaGlasses.message(for: StreamError.batteryLow).contains("battery"))
         XCTAssertTrue(MetaGlasses.message(for: StreamError.peakPowerLimit).contains("power limit"))
