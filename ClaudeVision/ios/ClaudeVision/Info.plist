@@ -71,15 +71,9 @@
 	</array>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>VisionClaude uses Bluetooth to receive audio from your camera glasses.</string>
-	<!-- The computer is reached over plain http at the address typed in Settings:
-	     a LAN name, a LAN IP or a Tailscale IP (100.64.0.0/10). NSAllowsLocalNetworking
-	     doesn't cover Tailscale IPs, so ATS refused every http call there (/health,
-	     /upload, the /voice/<id> Reply voice) while the WebSocket still worked (#51).
-	     NSAllowsLocalNetworking must stay out: when present, iOS ignores
-	     NSAllowsArbitraryLoads. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsArbitraryLoads</key>
+		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>MWDAT</key>

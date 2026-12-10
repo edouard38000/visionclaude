@@ -179,7 +179,9 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
             print("[Speech] ElevenLabs TTS configured (voice: \(voice.name))")
         } else {
             elevenLabsClient = nil
-            print("[Speech] No ElevenLabs key — using Apple TTS fallback")
+            // Only replies without a channel voice URL use this (gateway and
+            // phone-only Brains); the channel's Reply voice comes from the server's key.
+            print("[Speech] No ElevenLabs key on the phone: replies without a channel voice use the phone's own voice")
         }
     }
 
@@ -268,19 +270,22 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
     }
 
     /// Speaks a reply in the Reply voice streamed from the channel server
-    /// (channel mode), playing it as it arrives. Falls back to the phone's own
-    /// voice when the stream never starts. `isSpeaking` turns false at the end.
+    /// (channel mode), playing it as it arrives. The phone's own voice says
+    /// whatever wasn't heard: all of it when the stream never starts, the rest
+    /// when it breaks early (StreamedReply). `isSpeaking` turns false at the end.
     func playStreamedVoice(url: URL, headers: [String: String], fallbackText: String) {
         isSpeaking = true
-        streamedReply.play(url: url, headers: headers) { [weak self] outcome in
+        streamedReply.play(url: url, headers: headers, text: fallbackText) { [weak self] outcome in
             guard let self else { return }
             switch outcome {
             case .played:
                 print("[Speech] Reply voice finished")
                 self.isSpeaking = false
-            case .failed:
-                print("[Speech] Reply voice unavailable, using the phone's own voice")
-                self.speakWithApple(fallbackText)
+            case .speakInOwnVoice(let text):
+                let all = text.count >= fallbackText.trimmingCharacters(in: .whitespacesAndNewlines).count
+                print(all ? "[Speech] Reply voice unavailable, using the phone's own voice"
+                          : "[Speech] Reply voice broke, the phone's own voice says the rest")
+                self.speakWithApple(text)
             case .stopped:
                 break // stopSpeaking() or a newer reply owns isSpeaking
             }

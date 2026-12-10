@@ -282,6 +282,12 @@ class SessionViewModel: ObservableObject {
         // Claude Code, the default: channel mode (WebSocket -> Claude Code session)
         bridge.mode = .channel
         bridge.connectWebSocket()
+        // The WebSocket may connect, but iOS refuses plain http to a non-local
+        // address: no uploads and no Reply voice. Say so instead of staying silent.
+        if let blocked = config.plainHTTPBlockedMessage {
+            print("[Session] \(blocked)")
+            errorMessage = blocked
+        }
 
         // Also check health endpoint for status
         do {

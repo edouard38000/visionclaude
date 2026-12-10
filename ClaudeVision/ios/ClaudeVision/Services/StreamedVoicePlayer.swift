@@ -52,7 +52,7 @@ final class StreamedVoicePlayer: NSObject, VoiceStream {
         if event != .started {
             self.events = nil
             currentURL = nil
-            if event == .failed { player.stop() }
+            if case .failed = event { player.stop() }
         }
         events(event)
     }
@@ -82,7 +82,7 @@ extension StreamedVoicePlayer: AudioPlayerDelegate {
         Task { @MainActor in
             guard self.isCurrent(entryId) else { return }
             print("[StreamedVoice] Finished (\(stopReason), \(String(format: "%.1f", progress)) s)")
-            self.send(stopReason == .error ? .failed : .ended)
+            self.send(stopReason == .error ? .failed(heard: progress) : .ended)
         }
     }
 
@@ -91,8 +91,10 @@ extension StreamedVoicePlayer: AudioPlayerDelegate {
         let raisedFor = generation.withLock { $0 }
         Task { @MainActor in
             guard raisedFor == self.generation.withLock({ $0 }) else { return }
-            print("[StreamedVoice] Error: \(error.localizedDescription)")
-            self.send(.failed)
+            // How much audio had played: "first audio" alone may be nothing heard.
+            let heard = self.player.progress
+            print("[StreamedVoice] Error after \(String(format: "%.1f", heard)) s of audio: \(error.localizedDescription)")
+            self.send(.failed(heard: heard))
         }
     }
 

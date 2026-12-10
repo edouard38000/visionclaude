@@ -51,6 +51,44 @@ struct ClaudeConfig: Codable {
     /// The address field carries its own scheme, so Port may not be used.
     var addressHasScheme: Bool { gatewayHost.contains("://") }
 
+    /// Why iOS will refuse this address, or nil when it can be used. App
+    /// Transport Security (NSAllowsLocalNetworking in Info.plist) lets plain
+    /// http reach only the local network: a .local name, a name without dots, or
+    /// a private, link-local or loopback IP. A Tailscale IP (100.64.0.0/10) or any
+    /// other name is refused: /health, uploads and the Reply voice never leave the
+    /// phone, while the WebSocket still connects (issue #51). The fix is the
+    /// Mac's https address from `tailscale serve`.
+    var plainHTTPBlockedMessage: String? {
+        let endpoint = self.endpoint
+        guard !endpoint.secure, !endpoint.host.isEmpty,
+              !Self.isLocalNetworkHost(endpoint.host) else { return nil }
+        return "iOS blocks plain http to \(endpoint.host). "
+            + "Use your Mac's https address instead: run `tailscale serve --bg \(gatewayPort)` on the Mac "
+            + "and type the https://….ts.net address it prints."
+    }
+
+    /// Whether ATS lets plain http reach `host` under NSAllowsLocalNetworking.
+    static func isLocalNetworkHost(_ host: String) -> Bool {
+        let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]."))
+        if host == "localhost" || host.hasSuffix(".local") { return true }
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+        if octets.count == 4, octets.allSatisfy({ $0 != nil && (0...255).contains($0!) }) {
+            let a = octets[0]!, b = octets[1]!
+            return a == 10 || a == 127
+                || (a == 172 && (16...31).contains(b))
+                || (a == 192 && b == 168)
+                || (a == 169 && b == 254)
+        }
+        if host.contains(":") {
+            // IPv6: loopback, link-local (fe80::/10) and unique local (fc00::/7).
+            return host == "::1" || host.hasPrefix("fe8") || host.hasPrefix("fe9")
+                || host.hasPrefix("fea") || host.hasPrefix("feb")
+                || host.hasPrefix("fc") || host.hasPrefix("fd")
+        }
+        // An unqualified name (no dots) is local; any other name is not.
+        return !host.contains(".")
+    }
+
     private func components(scheme: (_ secure: Bool) -> String, path: String) -> URLComponents {
         let endpoint = self.endpoint
         var comps = URLComponents()

@@ -11,6 +11,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const TOKEN = 'test-token-voice-0123456789ab'
 const DUMMY_KEY = 'dummy-elevenlabs-key'
+/** voice.ts' VOICE_GRACE_MS: how long a voice nobody listens to keeps streaming. */
+const VOICE_GRACE_MS = 5_000
 const VOICE_ID = 'voice-from-env-file'
 
 // ── The ElevenLabs stub ─────────────────────────────────────────────────────
@@ -242,7 +244,7 @@ test('a phone that hangs up stops the server from trying the next model', async 
   expect(calls.map(c => c.model)).toEqual(['eleven_v4_turbo'])
 }, 15_000)
 
-test('the voice route needs the token, and each URL is used once', async () => {
+test('the voice route needs the token, and ElevenLabs is called once per reply', async () => {
   behaviour = { eleven_v4_turbo: 'stream' }
   const url = await replyAudioUrl('only once')
   expect((await fetch(base(url!))).status).toBe(401)
@@ -252,9 +254,52 @@ test('the voice route needs the token, and each URL is used once', async () => {
   expect(res.status).toBe(200)
   release()
   await res.arrayBuffer()
-  expect((await fetch(base(url!), { headers: auth })).status).toBe(404)
+  // Asking again replays the same audio: no second ElevenLabs call, no credits.
+  const again = await fetch(base(url!), { headers: auth })
+  expect(again.status).toBe(200)
+  expect(new Uint8Array(await again.arrayBuffer())).toEqual(new Uint8Array([...FIRST, ...REST]))
   expect(calls).toHaveLength(1)
 })
+
+// Issue #51: AudioStreaming (the iOS player) first sends a `Range: bytes=0-1`
+// probe, cancels it as soon as the headers arrive, then opens the real GET.
+// The voice used to be one-use: the probe spent it (and cancelled ElevenLabs
+// after a few characters), and the real GET got 404, a NetworkError.
+test('a probe the phone cancels after the headers leaves the voice for the real request', async () => {
+  behaviour = { eleven_v4_turbo: 'stream' }
+  const url = await replyAudioUrl('probe first, then stream')
+  const probe = new AbortController()
+  const head = await fetch(base(url!), { headers: { ...auth, range: 'bytes=0-1' }, signal: probe.signal })
+  expect(head.status).toBe(200)
+  expect(head.headers.get('accept-ranges')).toBe('none')
+  probe.abort()
+  await Bun.sleep(100)
+
+  const res = await fetch(base(url!), { headers: auth })
+  expect(res.status).toBe(200)
+  const reader = res.body!.getReader()
+  const first = await reader.read()
+  expect(Array.from(first.value!)).toEqual(Array.from(FIRST))
+  release()
+  const rest: number[] = []
+  for (let r = await reader.read(); !r.done; r = await reader.read()) rest.push(...r.value)
+  expect(rest).toEqual(Array.from(REST))
+  expect(stubFinished).toBe(true)
+  expect(calls).toHaveLength(1)
+})
+
+test('when every phone request is gone, ElevenLabs is cancelled after a short grace', async () => {
+  behaviour = { eleven_v4_turbo: 'stream' }
+  const url = await replyAudioUrl('nobody listens')
+  const phone = new AbortController()
+  const res = await fetch(base(url!), { headers: auth, signal: phone.signal })
+  await res.body!.getReader().read()
+  phone.abort()
+  await Bun.sleep(VOICE_GRACE_MS + 1_000)
+  release()
+  await Bun.sleep(100)
+  expect(stubFinished).toBe(false)
+}, 15_000)
 
 test('the voice route refuses unknown and malformed ids', async () => {
   expect((await fetch(base(`/voice/${crypto.randomUUID()}`), { headers: auth })).status).toBe(404)
