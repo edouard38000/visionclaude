@@ -211,6 +211,12 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let blocked = config.plainHTTPBlockedMessage {
+                Label(blocked, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
             HStack(spacing: 14) {
                 settingIcon("number", color: .blue)
                 Text("Port")
@@ -581,7 +587,8 @@ struct SettingsView: View {
                 testResult = "OK (\(health.status))"
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch {
-                testResult = "Failed"
+                // iOS refused plain http to this address: the note under Address says why.
+                testResult = config.plainHTTPBlockedMessage != nil ? "Blocked: use https" : "Failed"
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
             isTesting = false

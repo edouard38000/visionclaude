@@ -11,6 +11,7 @@ extension Color {
 
 struct ContentView: View {
     @StateObject private var viewModel = SessionViewModel()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
     /// First-run onboarding (#35): shown until it was finished or skipped once.
     @State private var showOnboarding = !OnboardingRecord.isDone()
@@ -140,6 +141,9 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.25), value: viewModel.codeToastMessage != nil)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onChange(of: scenePhase) { _, phase in
+            viewModel.scenePhaseChanged(to: phase)
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
