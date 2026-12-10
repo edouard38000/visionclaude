@@ -96,6 +96,8 @@ targets:
       - path: ClaudeVision/Models/BrainRouter.swift
       # Phone-only Brain (#32): runtime choice, prompt, download-size gate
       - path: ClaudeVision/Models/PhoneBrain.swift
+      # First-run onboarding (#35): the state machine, with a stubbed computer
+      - path: ClaudeVision/Models/Onboarding.swift
       # Glasses interface (#16): contract suite against the simulated glasses.
       - path: ClaudeVision/Glasses/Glasses.swift
       - path: ClaudeVision/Glasses/Look.swift

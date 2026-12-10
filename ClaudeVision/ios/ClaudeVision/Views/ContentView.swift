@@ -12,6 +12,8 @@ extension Color {
 struct ContentView: View {
     @StateObject private var viewModel = SessionViewModel()
     @State private var showSettings = false
+    /// First-run onboarding (#35): shown until it was finished or skipped once.
+    @State private var showOnboarding = !OnboardingRecord.isDone()
     @State private var textInput = ""
     @State private var hasRequestedPermissions = false
     @State private var isTextFieldFocused = false
@@ -125,6 +127,9 @@ struct ContentView: View {
                 onConnect: { Task { await viewModel.connect() } },
                 session: viewModel
             )
+        }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingView(session: viewModel)
         }
         .onTapGesture {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)

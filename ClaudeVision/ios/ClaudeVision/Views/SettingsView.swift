@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var testResult: String?
     @State private var isTesting = false
     @State private var showAddCustomMode = false
+    @State private var showOnboarding = false
 
     // Anthropic brand accent
     private let accentColor = Color(red: 232/255, green: 123/255, blue: 53/255)
@@ -26,6 +27,13 @@ struct SettingsView: View {
                 // -- Brain: which one answers, and the fallback order (#30) --
                 brainSection
                 PhoneBrainSection(phone: session.phoneBrain)
+
+                // -- First-run onboarding (#35), again --
+                Section {
+                    Button("Run onboarding again") { showOnboarding = true }
+                } footer: {
+                    Text("Checks your computer or phone again, sets up the best local model and the Brain order, and asks a test question.")
+                }
 
                 // -- Modes --
                 modesSection
@@ -53,6 +61,9 @@ struct SettingsView: View {
             .tint(accentColor)
             .sheet(isPresented: $showAddCustomMode) {
                 AddCustomModeView(modeManager: modeManager)
+            }
+            .sheet(isPresented: $showOnboarding) {
+                OnboardingView(session: session)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
