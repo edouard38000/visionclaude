@@ -17,7 +17,8 @@
  * Modules: config (paths, .env), auth (channel token), channel (MCP server,
  * delivery to Claude), tools/ (reply, edit_message), voice (Reply voice),
  * phones (connected phones, wire messages), routes/ (HTTP + WebSocket),
- * platform (macOS-only calls), activity, log. This file only starts them.
+ * platform (macOS-only calls), local (who counts as this computer), activity,
+ * log. This file only starts them.
  */
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'

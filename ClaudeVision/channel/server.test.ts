@@ -3,7 +3,7 @@
 // temp state dir, and talks to it only from outside: HTTP, WebSocket, MCP tools.
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
+import { networkInterfaces, tmpdir } from 'os'
 import { join } from 'path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
@@ -376,10 +376,66 @@ test('token is given to localhost and refused to other hosts', async () => {
   expect(await res.json()).toEqual({ token: TOKEN })
   const viaLocalhost = await fetch(`http://localhost:${port}/token`)
   expect(viaLocalhost.status).toBe(200)
+  expect(await viaLocalhost.json()).toEqual({ token: TOKEN })
+  const bareLocalhost = await fetch(base('/token'), { headers: { host: 'localhost' } })
+  expect(bareLocalhost.status).toBe(200)
 
   const remote = await fetch(base('/token'), { headers: { host: `my-mac.local:${port}` } })
   expect(remote.status).toBe(403)
-  expect(await remote.json()).toEqual({ error: 'token only available from localhost' })
+  expect(await remote.json()).toEqual({ error: 'only available from localhost on this computer' })
+})
+
+// #59: Tailscale Serve connects from 127.0.0.1 for a remote device, so a
+// loopback peer alone must not get the token.
+test.each([
+  ['X-Forwarded-For', { 'x-forwarded-for': '100.101.102.103' }],
+  ['X-Forwarded-Host', { 'x-forwarded-host': 'my-mac.tailnet.ts.net' }],
+  ['X-Forwarded-Proto', { 'x-forwarded-proto': 'https' }],
+  ['Forwarded', { forwarded: 'for=100.101.102.103;proto=https' }],
+  ['Tailscale-User-Login', { 'tailscale-user-login': 'someone@example.com' }],
+  ['Tailscale-User-Name', { 'tailscale-user-name': 'Someone' }],
+  ['X-Real-IP', { 'x-real-ip': '100.101.102.103' }],
+  ['Via', { via: '1.1 proxy' }],
+])('token is refused to a request with the proxy header %s, even with Host: localhost', async (_name, headers) => {
+  const res = await fetch(`http://localhost:${port}/token`, { headers })
+  expect(res.status).toBe(403)
+  expect(JSON.stringify(await res.json())).not.toContain(TOKEN)
+})
+
+test.each([
+  ['a tailnet name', 'my-mac.tailnet.ts.net'],
+  ['a LAN name', 'my-mac.local'],
+  ['a LAN IP', '192.168.1.20:18790'],
+  ['a Tailscale IP', '100.101.102.103'],
+  ['localhost on another port', 'localhost:1'],
+  ['a rebinding name', 'localhost.evil.example'],
+])('token is refused to Host %s', async (_name, host) => {
+  const res = await fetch(base('/token'), { headers: { host } })
+  expect(res.status).toBe(403)
+})
+
+test('token is refused to a non-loopback peer, even with Host: localhost', async () => {
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find(n => n && n.family === 'IPv4' && !n.internal)?.address
+  if (!lan) return // no LAN address on this machine: local.test.ts covers the peer check
+  const res = await fetch(`http://${lan}:${port}/token`, { headers: { host: `localhost:${port}` } })
+  expect(res.status).toBe(403)
+})
+
+test('the dashboard and local-ip are local-only too', async () => {
+  expect((await fetch(`http://localhost:${port}/`)).status).toBe(200)
+  for (const path of ['/', '/local-ip']) {
+    expect((await fetch(base(path), { headers: { 'tailscale-user-login': 'someone@example.com' } })).status).toBe(403)
+    expect((await fetch(base(path), { headers: { host: 'my-mac.tailnet.ts.net' } })).status).toBe(403)
+  }
+})
+
+test('the phone routes still work through a proxy with the token', async () => {
+  const proxied = { 'x-forwarded-for': '100.101.102.103', 'tailscale-user-login': 'someone@example.com', host: 'my-mac.tailnet.ts.net' }
+  expect((await fetch(base('/health'), { headers: proxied })).status).toBe(200)
+  expect((await fetch(base('/activity'), { headers: proxied })).status).toBe(401)
+  expect((await fetch(base('/activity'), { headers: { ...proxied, ...auth } })).status).toBe(200)
 })
 
 test('local-ip lists non-internal IPv4 addresses', async () => {
