@@ -41,6 +41,10 @@ protocol Glasses: AnyObject {
     /// newest stream frame (live video), full size, before Frame prep.
     /// Throws `GlassesError.noFrame` when there is none yet.
     func look() async throws -> UIImage
+    /// A picture sharp enough to read small text (high-detail Look). Glasses
+    /// that can take a still photo while streaming return one; the others
+    /// return `look()`.
+    func lookSharp() async throws -> UIImage
     var preview: GlassesPreview { get }
     /// The newest preview image (read by the screen's display link).
     var latestPreviewImage: UIImage? { get }
@@ -71,6 +75,7 @@ extension Glasses {
     var detectedCodes: AnyPublisher<DetectedCode, Never>? { nil }
     func apply(settings: GlassesSettings) {}
     func didBecomeActive() {}
+    func lookSharp() async throws -> UIImage { try await look() }
     func micBuffers() -> AsyncStream<AVAudioPCMBuffer>? { nil }
     func play(audio: Data) async throws { throw GlassesError.noSpeaker }
     func stopPlayback() {}

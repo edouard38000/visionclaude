@@ -44,6 +44,36 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
         return latestImage
     }
 
+    /// A still photo from the glasses camera, taken while the stream runs
+    /// (`Stream.capturePhoto`). It is a full-size still, so it stays
+    /// sharp where a stream frame is compressed to fit the link: what Claude
+    /// needs to read a screen or a label. Falls back to the newest stream
+    /// frame when the photo fails or takes longer than `photoTimeout`.
+    func lookSharp() async throws -> UIImage {
+        guard connectionStatus.isConnected else { throw GlassesError.notConnected }
+        guard isRunning, let stream = camera?.stream, pendingPhoto == nil else { return try await look() }
+        let photo: UIImage? = await withCheckedContinuation { continuation in
+            pendingPhoto = continuation
+            guard stream.capturePhoto(format: .jpeg) else {
+                finishPhoto(nil)
+                return
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: self?.photoTimeout ?? .seconds(4))
+                self?.finishPhoto(nil)
+            }
+        }
+        if let photo { return photo }
+        return try await look()
+    }
+
+    /// Settles the photo `lookSharp()` waits for (nil: use a stream frame).
+    private func finishPhoto(_ image: UIImage?) {
+        guard let pending = pendingPhoto else { return }
+        pendingPhoto = nil
+        pending.resume(returning: image)
+    }
+
     // MARK: - State
 
     @Published var glassesName: String = "Not Connected"
@@ -54,6 +84,9 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
     /// `Wearables.shared`, read when used: it is only valid once the SDK is configured.
     private let wearables: () -> any WearablesInterface
     private let streamConfiguration: StreamConfiguration
+    /// How long `lookSharp()` waits for a still photo before using a stream frame.
+    private let photoTimeout: Duration
+    private var pendingPhoto: CheckedContinuation<UIImage?, Never>?
     /// Pause before retrying a session that stopped on its own.
     private let retryDelay: Duration
 
@@ -75,9 +108,11 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
 
     init(
         wearables: @escaping () -> any WearablesInterface = { Wearables.shared },
-        streamConfiguration: StreamConfiguration = StreamConfiguration(videoCodec: .raw, resolution: .high, frameRate: 30),
-        retryDelay: Duration = .seconds(3)
+        streamConfiguration: StreamConfiguration = StreamConfiguration(videoCodec: .raw, resolution: .high, frameRate: 15),
+        retryDelay: Duration = .seconds(3),
+        photoTimeout: Duration = .seconds(4)
     ) {
+        self.photoTimeout = photoTimeout
         self.wearables = wearables
         self.streamConfiguration = streamConfiguration
         self.retryDelay = retryDelay
@@ -381,6 +416,11 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
 
         stream.errorPublisher.listen { [weak self] (error: StreamError) in
             Task { @MainActor [weak self] in self?.handle(streamError: error) }
+        }.store(in: streamTokens)
+
+        stream.photoDataPublisher.listen { [weak self] (photo: PhotoData) in
+            let image = UIImage(data: photo.data)
+            Task { @MainActor [weak self] in self?.finishPhoto(image) }
         }.store(in: streamTokens)
     }
 
