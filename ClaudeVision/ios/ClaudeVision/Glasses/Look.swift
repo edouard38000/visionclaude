@@ -11,8 +11,9 @@ struct Frame: Equatable {
 /// whatever the brand. Prep runs off the main actor.
 @MainActor
 enum Look {
-    static func frame(from glasses: any Glasses, longEdge: Int, jpegQuality: Double) async throws -> Frame {
-        let image = try await glasses.look()
+    /// `sharp`: a high-detail Look, which asks the glasses for a still photo.
+    static func frame(from glasses: any Glasses, longEdge: Int, jpegQuality: Double, sharp: Bool = false) async throws -> Frame {
+        let image = sharp ? try await glasses.lookSharp() : try await glasses.look()
         let source = glasses.channelSource
         let jpeg = await Task.detached(priority: .userInitiated) {
             FramePrep.jpeg(from: image, longEdge: longEdge, jpegQuality: jpegQuality)

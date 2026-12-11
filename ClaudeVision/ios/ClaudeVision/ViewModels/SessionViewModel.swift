@@ -717,7 +717,7 @@ class SessionViewModel: ObservableObject {
             var frame: Frame?
             var sent = FrameRequest.Detail.normal
             if request.detail == .high {
-                frame = try? await Look.frame(from: glasses, longEdge: request.longEdge(normal: normal), jpegQuality: quality)
+                frame = try? await Look.frame(from: glasses, longEdge: request.longEdge(normal: normal), jpegQuality: quality, sharp: true)
                 if frame != nil { sent = .high }
             }
             if frame == nil {

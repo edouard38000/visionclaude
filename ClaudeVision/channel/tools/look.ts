@@ -19,7 +19,7 @@ export const lookTool: Tool = {
   definition: {
     name: 'look',
     description:
-      "See what the wearer sees: returns the newest Frame from the glasses or phone camera. Call it whenever the wearer's question needs sight (\"what is this\", \"read this\", \"how do I fix it\"); don't call it for questions that don't. A Frame you already saw is not sent again. Use detail \"high\" only to read small text (labels, prices, part numbers): it costs more tokens.",
+      "See what the wearer sees: returns the newest Frame from the glasses or phone camera. Call it whenever the wearer's question needs sight (\"what is this\", \"read this\", \"how do I fix it\"); don't call it for questions that don't. A Frame you already saw is not sent again. Use detail \"high\" only to read small text (labels, prices, part numbers, a screen): it costs more tokens, and on Meta glasses it takes a sharp still photo.",
     inputSchema: {
       type: 'object',
       properties: {
