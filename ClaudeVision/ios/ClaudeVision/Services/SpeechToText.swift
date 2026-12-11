@@ -101,10 +101,6 @@ struct AppleSpeechRecognizer: SpeechRecognizer {
     }
 }
 
-/// Speech-to-text: turns mic audio (the iOS audio route, or PCM from the
-/// glasses) into Utterances, ending one at a pause or at the recognizer's final
-/// result. Also records the Voiceprint reading through the same input.
-@MainActor
 /// Where the running mic's sound goes; nil between turns. The tap calls it
 /// on the audio thread.
 private final class AudioSink: @unchecked Sendable {
@@ -119,6 +115,11 @@ private final class AudioSink: @unchecked Sendable {
     }
 }
 
+
+/// Speech-to-text: turns mic audio (the iOS audio route, or PCM from the
+/// glasses) into Utterances, ending one at a pause or at the recognizer's final
+/// result. Also records the Voiceprint reading through the same input.
+@MainActor
 final class SpeechToText: ObservableObject {
     @Published private(set) var transcribedText: String = ""
     @Published private(set) var isListening: Bool = false
