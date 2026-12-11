@@ -1,0 +1,12 @@
+#!/bin/bash
+# Send one iMessage from this Mac's Messages app: imessage "<phone or Apple ID>" "<text>"
+# Used by the VisionClaude agent only when you ask, out loud, to text someone.
+[ $# -eq 2 ] || { echo "usage: imessage <handle> <text>" >&2; exit 2; }
+osascript - "$1" "$2" <<'OSA'
+on run argv
+  tell application "Messages"
+    set svc to 1st account whose service type = iMessage
+    send (item 2 of argv) to participant (item 1 of argv) of svc
+  end tell
+end run
+OSA

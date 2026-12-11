@@ -55,7 +55,7 @@ iPhone/Glasses  ──→  Channel Plugin  ──→  Claude Code (Opus)
 ### Step 1: Clone and Setup
 
 ```bash
-git clone https://github.com/mrdulasolutions/visionclaude.git
+git clone https://github.com/edouard38000/visionclaude.git
 cd visionclaude/ClaudeVision
 ./setup.sh
 ```
