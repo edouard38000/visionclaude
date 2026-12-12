@@ -1,3 +1,10 @@
+<a id="readme-top"></a>
+
+[![Stargazers](https://img.shields.io/github/stars/edouard38000/visionclaude.svg?style=for-the-badge)](https://github.com/edouard38000/visionclaude/stargazers)
+[![Forks](https://img.shields.io/github/forks/edouard38000/visionclaude.svg?style=for-the-badge)](https://github.com/edouard38000/visionclaude/network/members)
+[![Issues](https://img.shields.io/github/issues/edouard38000/visionclaude.svg?style=for-the-badge)](https://github.com/edouard38000/visionclaude/issues)
+[![MIT License](https://img.shields.io/github/license/edouard38000/visionclaude.svg?style=for-the-badge)](LICENSE)
+
 <h1 align="center">
 <pre>
 <span style="color:#FF9500">██╗   ██╗██╗███████╗██╗ ██████╗ ███╗   ██╗</span>
@@ -18,17 +25,62 @@
 
 <p align="center">
 <b>Let Claude see the world through your eyes</b><br>
-<sub>Built by <a href="https://github.com/mrdulasolutions">@mrdulasolutions</a></sub>
+<sub>A fork of <a href="https://github.com/mrdulasolutions/visionclaude">mrdulasolutions/visionclaude</a>.
+Original project by <a href="https://github.com/mrdulasolutions">@mrdulasolutions</a>, fork by <a href="https://github.com/edouard38000">@edouard38000</a>.</sub>
 </p>
 
 <p align="center">
 <img src="https://img.shields.io/badge/Channel_Mode-Claude_Code_Direct-FF9500?style=flat-square&logo=anthropic&logoColor=white" />
-<img src="https://img.shields.io/badge/iPhone-1080p_@_30fps-FF9500?style=flat-square&logo=apple&logoColor=white" />
-<img src="https://img.shields.io/badge/Ray--Ban_Meta-720p_@_30fps-FF9500?style=flat-square&logo=meta&logoColor=white" />
-<img src="https://img.shields.io/badge/TTS-ElevenLabs_Flash-FF9500?style=flat-square" />
+<img src="https://img.shields.io/badge/iPhone_+_Android-Look_on_demand-FF9500?style=flat-square" />
+<img src="https://img.shields.io/badge/Glasses-Meta_·_Mentra_Live_·_Halo-FF9500?style=flat-square&logo=meta&logoColor=white" />
+<img src="https://img.shields.io/badge/Brains-Claude_·_OpenAI_·_Gemini_·_Ollama-FF9500?style=flat-square" />
 </p>
 
+<p align="center">
+<a href="https://github.com/edouard38000/visionclaude/issues/new">Report a bug</a>
+&middot;
+<a href="https://github.com/edouard38000/visionclaude/issues/new">Request a feature</a>
+</p>
+
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li><a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#about-this-fork">About this fork</a></li>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li><a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+        <li><a href="#use-it-away-from-home-tailscale">Use it away from home (Tailscale)</a></li>
+        <li><a href="#windows-community-tested">Windows</a></li>
+      </ul>
+    </li>
+    <li><a href="#usage">Usage</a>
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#gateway-mode-alternative">Gateway Mode and other Brains</a></li>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#supported-glasses">Supported glasses</a></li>
+        <li><a href="#android">Android</a></li>
+        <li><a href="#elevenlabs-voices">ElevenLabs Voices</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+      </ul>
+    </li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#license">License</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="#acknowledgments">Acknowledgments</a></li>
+  </ol>
+</details>
+
 ---
+
+## About The Project
 
 **VisionClaude** turns your iPhone or Meta Ray-Ban Smart Glasses into Claude's eyes and ears. Your phone connects directly to your Claude Code session — speak naturally, and Claude sees what you see, responds with voice, and uses ALL your MCP tools and skills.
 
@@ -39,9 +91,39 @@ iPhone/Glasses  ──→  Channel Plugin  ──→  Claude Code (Opus)
                                           Full Cowork session
 ```
 
-## Quick Start (5 minutes)
+### About this fork
 
-### What You Need
+VisionClaude was created by [@mrdulasolutions](https://github.com/mrdulasolutions) ([original repository](https://github.com/mrdulasolutions/visionclaude), MIT). The idea, the channel plugin, the gateway, the iOS app and the dashboard are his work. This fork keeps all of it and adds:
+
+- **Look on demand.** Claude asks the phone for a Frame only when a question needs sight, and never gets the same Frame twice. Frames are prepared on the phone.
+- **Streamed Reply voice**, so Claude starts speaking while the rest of the answer is still arriving.
+- **Remote use** through Tailscale, over https, on mobile data too.
+- **Tighter security.** The token and the dashboard answer only on the computer itself, `/files/` needs the token, and only the Owner is listened to.
+- **Windows** on the computer side (community-tested).
+- **More Brains** in Gateway Mode: any OpenAI-compatible model, the Codex and Gemini CLIs on your own subscription, a local model with Ollama or LM Studio, a Brain picker with automatic fallback, and a phone-only Brain on the iPhone.
+- **Offline use**: on-device speech, the phone's own voice and a local model, over a Wi-Fi with no internet or the phone's hotspot.
+- **More glasses** behind one glasses interface: Meta on DAT 1.1 (Ray-Ban Meta, Oakley Meta, Meta Ray-Ban Display), Mentra Live and Brilliant Labs Halo, plus simulated glasses for tests.
+- **An Android app** that speaks the same channel protocol.
+- **Tests and CI** on every pull request.
+
+Changes worth having upstream are welcome there too; see [Contributing](#contributing).
+
+### Built With
+
+- [Claude Code](https://claude.com/claude-code) channels and the [Model Context Protocol](https://modelcontextprotocol.io)
+- [Bun](https://bun.sh) and TypeScript (channel server), Node.js and Express (gateway)
+- Swift and SwiftUI (iOS app), Kotlin and Jetpack Compose (Android app)
+- [Meta Wearables Device Access Toolkit](https://github.com/facebook/meta-wearables-dat-ios), [MentraBluetoothSDK](https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios), CoreBluetooth
+- [ElevenLabs](https://elevenlabs.io) for the Reply voice, [Ollama](https://ollama.com) and MLX for local models
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Getting Started
+
+About 5 minutes on a Mac with an iPhone.
+
+### Prerequisites
+
 
 | Requirement | How to Get It |
 |---|---|
@@ -52,10 +134,13 @@ iPhone/Glasses  ──→  Channel Plugin  ──→  Claude Code (Opus)
 | iPhone (iOS 17+) | Physical device, USB cable |
 | Claude Code CLI | `npm install -g @anthropic-ai/claude-code` |
 
-### Step 1: Clone and Setup
+
+### Installation
+
+#### Step 1: Clone and Setup
 
 ```bash
-git clone https://github.com/mrdulasolutions/visionclaude.git
+git clone https://github.com/edouard38000/visionclaude.git
 cd visionclaude/ClaudeVision
 ./setup.sh
 ```
@@ -66,7 +151,7 @@ The interactive installer handles dependencies, API keys, and Xcode project gene
 <img src="ClaudeVision/docs/images/setup-screenshot.png" alt="VisionClaude Setup" width="500" />
 </p>
 
-### Step 2: Start the Channel
+#### Step 2: Start the Channel
 
 Add VisionClaude as an MCP server in your project's `.mcp.json`:
 
@@ -87,7 +172,7 @@ Then launch Claude Code with the channel enabled:
 claude --dangerously-load-development-channels "server:visionclaude"
 ```
 
-### Step 3: Get Your Token
+#### Step 3: Get Your Token
 
 Open the dashboard in your browser:
 
@@ -97,7 +182,7 @@ http://localhost:18790
 
 You'll see your **Channel Token**, your **Mac's IP address**, and copy buttons for both. The dashboard also lets you send messages to your phone, configure ElevenLabs TTS, and monitor activity.
 
-### Step 4: Connect Your Phone
+#### Step 4: Connect Your Phone
 
 Open the VisionClaude app on your iPhone, go to **Settings**, and enter:
 
@@ -109,9 +194,10 @@ Open the VisionClaude app on your iPhone, go to **Settings**, and enter:
 
 Tap **Connect**. You should see a green status indicator — you're now talking directly to your Claude Code session.
 
-### Step 5: Start Talking
+#### Step 5: Start Talking
 
 Point your camera at something and say *"What am I looking at?"* — Claude describes it. Say *"Email this to my team"* — Claude uses your email MCP tool. Every tool and skill in your Cowork session is available through voice.
+
 
 ### Use it away from home (Tailscale)
 
@@ -162,24 +248,28 @@ It does the same steps as `setup.sh` (dependencies through `winget`/npm, Bun, Cl
 
 The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin1312/visionclaude) and [giovan-o](https://github.com/giovan-o/visionclaude) forks.
 
----
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-## Features
+## Usage
 
-### Vision
+Point your camera at something and ask. The sections below cover what the app can do and every way to run it.
+
+### Features
+
+#### Vision
 - **iPhone camera** — 1920x1080 (1080p) @ 30fps, continuous autofocus
 - **Meta Ray-Ban glasses** — 1280x720 (720p) @ 30fps via DAT SDK
 - High-performance `CADisplayLink` renderer (smooth video, not snapshots)
 - 85% JPEG quality for accurate text/brand/object identification
 
-### Voice
+#### Voice
 - **STT**: Apple Speech Recognition (on-device, privacy-first)
 - **TTS**: ElevenLabs Eleven v4 Turbo (then Flash v2.5), streamed so the Reply voice starts while the rest is still arriving, or Apple TTS fallback
 - Tap-to-interrupt: stop Claude mid-sentence
 - Bluetooth mic routing for hands-free glasses operation
 - Configurable from the web dashboard or iOS app settings
 
-### Channel Dashboard (http://localhost:18790)
+#### Channel Dashboard (http://localhost:18790)
 
 <p align="center">
 <img src="ClaudeVision/docs/images/dashboard-screenshot.png" alt="VisionClaude Dashboard" width="500" />
@@ -193,20 +283,20 @@ The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin13
 - Activity log showing all inbound/outbound messages
 - Live client connection count
 
-### Look: Claude sees only when it needs to
+#### Look: Claude sees only when it needs to
 - Your words reach Claude without a picture. When a question needs sight, Claude calls the `look` tool, which asks the phone for a fresh Frame and returns it as an image (`detail: "high"` gives a larger Frame for reading small text).
 - A Frame Claude already saw is never sent again: a second look with nothing new says so instead.
 - Fallback: set `VISIONCLAUDE_FRAME_WITH_UTTERANCE=1` (environment or `~/.claude/channels/visionclaude/.env`) to send the newest Frame with every Utterance, still never twice.
 - The look pattern comes from [evalstate/mcp-webcam](https://github.com/evalstate/mcp-webcam) (MIT).
 
-### Security
+#### Security
 - **Shared secret token** — auto-generated, required for all connections
 - Token stored at `~/.claude/channels/visionclaude/.channel-token` (owner-only permissions)
 - Health endpoint is public; everything else requires auth
 - The dashboard (`/`), `/token` and `/local-ip` answer only a browser on the computer itself, at `http://localhost:18790`. They refuse (403) any other peer, any Host other than `localhost`, `127.0.0.1` or `[::1]`, and any request carrying a proxy header (`X-Forwarded-For`, `Forwarded`, `Tailscale-User-Login`…). Tailscale Serve connects from 127.0.0.1 for a remote device, so its requests are refused too: the token never reaches the tailnet or the LAN. The phone never needs these routes; it uses the token you pasted into Settings.
 - Override with `VISIONCLAUDE_TOKEN=your-custom-token` env var
 
-### Auto-Approve Permissions
+#### Auto-Approve Permissions
 
 By default, Claude Code prompts for approval on every action from the phone. Choose your comfort level:
 
@@ -238,7 +328,7 @@ claude --dangerously-load-development-channels "server:visionclaude" \
 
 ---
 
-## Gateway Mode (Alternative)
+### Gateway Mode (Alternative)
 
 If you don't use Claude Code, the standalone gateway server works with just an Anthropic API key:
 
@@ -250,7 +340,7 @@ npm install && npm run build && npm start
 
 Gateway Mode auto-discovers MCP servers from your Claude Desktop config and skills from your local repos. It uses the Claude API directly instead of going through Claude Code.
 
-### Other Brains (Gateway Mode)
+#### Other Brains (Gateway Mode)
 
 The gateway can answer with any OpenAI-compatible model instead of Claude, or with the Codex or Gemini CLI on your own subscription (below). Set `BRAIN` and `BRAIN_MODEL` in `ClaudeVision/server/.env`:
 
@@ -273,7 +363,7 @@ Optional for every OpenAI-compatible Brain:
 
 Every `/chat` reply says which Brain answered (`brain`). When the Brain can't be reached or refuses, `/chat` answers `502` with `fallback: true`, so the app can try another Brain instead of going silent.
 
-#### Subscription CLI Brains: Codex and Gemini CLI
+##### Subscription CLI Brains: Codex and Gemini CLI
 
 With a ChatGPT plan or a Google AI plan you can answer with it instead of an API key: the gateway runs the vendor's own command-line tool, signed in to your account. Each answer counts against **your plan's usage limits**, like using the CLI yourself.
 
@@ -291,7 +381,7 @@ The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and op
 - When the CLI is missing, signed out or out of plan limits, `/chat` answers `502` with `fallback: true`, and the error says how to sign in.
 - Google says Gemini CLI was replaced by Antigravity CLI for unpaid-tier and Google One users on 18 June 2026: check your plan still includes Gemini CLI.
 
-#### Several Brains, picked in the app
+##### Several Brains, picked in the app
 
 `BRAIN` answers first. `BRAIN_CHOICES` adds others the app may switch to, for example `BRAIN_CHOICES=ollama,gemini`. A Brain other than `BRAIN` reads its settings under its own name instead of `BRAIN_`: `OLLAMA_MODEL`, `OLLAMA_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `LMSTUDIO_VISION=false`, `OPENAI_COMPATIBLE_BASE_URL`, and so on. A choice whose settings are missing is left out with a warning; startup goes on.
 
@@ -299,7 +389,7 @@ The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and op
 
 In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only means the iPhone answers by itself, with no computer: simple questions about the Frame, in 1 to 3 spoken sentences. It runs Apple's on-device model when Apple Intelligence is on and ready, and otherwise Qwen2-VL 2B (4-bit) with MLX, a 1.26 GB download you start once, while online, in Settings → Phone-only Brain (it shows the size and asks first; a question never starts the download). It needs iOS 27 or later; on older iOS, or before the download, the app says no Brain can be reached. Phone-only can also be picked as the Brain in Settings. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
 
-#### Local model on the computer (Ollama)
+##### Local model on the computer (Ollama)
 
 A model on your Mac or PC answers with no internet and sends nothing out. The setup scripts offer it as Step 3b, or on its own:
 
@@ -337,7 +427,7 @@ To see what the step would do without installing, downloading or writing anythin
 
 **LM Studio instead.** If you prefer LM Studio, download a vision model in it, start its server (`lms server start`), and set `BRAIN_CHOICES=lmstudio` and `LMSTUDIO_MODEL=<the model id LM Studio shows>` in `server/.env` by hand; the setup scripts only install Ollama.
 
-### Adding MCP Servers (Gateway Mode)
+#### Adding MCP Servers (Gateway Mode)
 
 Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
@@ -370,7 +460,7 @@ Restart the gateway after changes: `lsof -ti:18790 | xargs kill -9 && npm start`
 
 ---
 
-## Offline
+### Offline
 
 The glasses keep answering with no internet: a [local model on the computer](#local-model-on-the-computer-ollama) answers, the phone turns your words into text on its own chip, and the Reply voice is the phone's own voice. The phone reaches the computer over a Wi-Fi that has no internet, or with the computer joined to the phone's hotspot, by its IP address.
 
@@ -383,7 +473,7 @@ Claude Code and the cloud Brains (OpenAI, Gemini, the Codex and Gemini CLIs) nee
 
 When the internet comes back, both switch back on their own.
 
-### Before you go offline (while still online)
+#### Before you go offline (while still online)
 
 Do these once, with internet:
 
@@ -392,7 +482,7 @@ Do these once, with internet:
 3. **Install the app and pair the glasses.** Pair while online: whether Meta glasses need Meta's servers to connect is not checked yet (at first pairing, for example), so pair them with internet once.
 4. **Check the Brain.** Start the gateway (below) and pick **ollama** in the app's Settings → Brain, or keep your usual Brain and leave Ollama in the fallback order: when the usual Brain can't be reached, Ollama answers.
 
-### Step by step: Mac
+#### Step by step: Mac
 
 1. Start Ollama (the menu bar app, or `ollama serve` in a terminal).
 2. Start the gateway:
@@ -412,7 +502,7 @@ Do these once, with internet:
 5. In the iOS app → Settings, set **Address** to that IP and **Port** to `18790`, then **Connect**.
 6. If macOS asks whether `node` may accept incoming connections, allow it. If the iPhone asks whether VisionClaude may find devices on your local network, allow it.
 
-### Step by step: Windows
+#### Step by step: Windows
 
 1. Start Ollama (it runs in the system tray after install; or `ollama serve` in PowerShell).
 2. Start the gateway:
@@ -433,13 +523,13 @@ Do these once, with internet:
 6. In the iOS app → Settings, set **Address** to that IP and **Port** to `18790`, then **Connect**.
 7. If Windows Firewall asks whether Node.js may use the network, allow it on private networks.
 
-### Notes on the hotspot
+#### Notes on the hotspot
 
 - iOS turns Personal Hotspot off in airplane mode, and it needs **Mobile Data** switched on to start. For a test with no internet at all, a Wi-Fi with no internet is simpler; on the hotspot, the phone is offline only where it has no signal.
 - The phone's hotspot gives the computer an address in `172.20.10.0/28`. It can change when the computer rejoins: check it again with step 4 if the app stops connecting.
 - With the hotspot on and a signal, the computer may use the phone's mobile data. The glasses don't need it: the phone, the computer and Ollama talk over the hotspot only.
 
-## Supported glasses
+### Supported glasses
 
 VisionClaude talks to every camera through one glasses interface (camera, mic, speaker), with one adapter per brand. Pick yours in Settings → **Glasses**; the app remembers the choice. Glasses with no speaker play Claude's voice on the phone.
 
@@ -466,7 +556,7 @@ VisionClaude talks to every camera through one glasses interface (camera, mic, s
 
 Sources and full tables: [docs/research/glasses-market.md](docs/research/glasses-market.md) (which glasses sell, worldwide and US) and [docs/research/glasses-sdk.md](docs/research/glasses-sdk.md) (which an iPhone app can drive). Adding a brand means writing one adapter under `ClaudeVision/ios/ClaudeVision/Glasses/Adapters/` and listing it in `GlassesRegistry.swift`.
 
-### Meta glasses setup
+#### Meta glasses setup
 
 1. Install **Meta AI** app → pair glasses via Bluetooth
 2. **Verify your identity** (required by Meta since 9 Dec 2026, before Developer Mode works). Sign in to the [Wearables Developer Center](https://wearables.developer.meta.com/) with a Managed Meta Account (work.meta.com). Go to **Team → Verification → Verify my identity**. Persona runs the check: a photo ID and a selfie. It usually takes a few minutes. See Meta's [identity verification guide](https://wearables.developer.meta.com/docs/develop/verification/identity/).
@@ -483,7 +573,7 @@ The DAT SDK is included via SPM from [facebook/meta-wearables-dat-ios](https://g
 
 By using the Wearables Device Access Toolkit, you agree to the [Meta Wearables Developer Terms](https://wearables.developer.meta.com/terms) and [Acceptable Use Policy](https://wearables.developer.meta.com/acceptable-use-policy).
 
-## Android
+### Android
 
 The Android app (`ClaudeVision/android/`, Kotlin and Jetpack Compose, Android 10 or later) speaks the same channel protocol as the iPhone app, so the same channel and gateway serve both.
 
@@ -493,7 +583,7 @@ The Android app (`ClaudeVision/android/`, Kotlin and Jetpack Compose, Android 10
 - **Brains**: Claude Code (the channel) or any gateway Brain from `/config`, with the same fallback order as iOS. Phone-only (an on-device model) is not on Android yet.
 - **Glasses**: the phone camera and mic, or Meta Ray-Ban/Oakley glasses through Meta's [Wearables Device Access Toolkit for Android](https://github.com/facebook/meta-wearables-dat-android) (from Maven Central). The glasses' mic and speaker work as a Bluetooth headset.
 
-### Build and install
+#### Build and install
 
 You need Android Studio (or JDK 17+ and the Android SDK).
 
@@ -504,7 +594,7 @@ cd ClaudeVision/android
 
 `./gradlew :app:testDebugUnitTest` runs the unit tests (CI runs them with `:app:assembleDebug` on every pull request).
 
-### Meta glasses on Android
+#### Meta glasses on Android
 
 1. In the Meta AI app, pair the glasses and turn on **Developer Mode** (as in [Meta glasses setup](#meta-glasses-setup)). In Developer Mode the app needs no Meta credentials.
 2. For a release build, register the app at [developers.meta.com](https://developers.meta.com) (Android config, package `com.claudevision.android`) and put its IDs in `ClaudeVision/android/local.properties`, which git ignores:
@@ -516,7 +606,7 @@ cd ClaudeVision/android
 
 ---
 
-## ElevenLabs Voices
+### ElevenLabs Voices
 
 Configure via the web dashboard (http://localhost:18790) or iOS app Settings.
 
@@ -543,7 +633,7 @@ In channel mode the server streams the Reply voice from ElevenLabs' stream endpo
 
 ---
 
-## Architecture
+### Architecture
 
 ```
 ClaudeVision/
@@ -565,24 +655,67 @@ ClaudeVision/
 │   ├── Services/               # Speech, Frame prep, bridge
 │   ├── ViewModels/             # Session orchestrator
 │   └── Views/                  # UI (Apple HIG design)
-├── setup.sh                    # Interactive installer
+├── android/                    # Android app (Kotlin/Jetpack Compose)
+├── setup.sh                    # Interactive installer (setup.ps1 on Windows)
 ├── LICENSE                     # MIT
 ├── CONTRIBUTING.md
 └── CODE_OF_CONDUCT.md
 ```
 
----
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Roadmap
+
+- [ ] Meta glasses: keep streaming in the background and with the phone locked ([#65](https://github.com/edouard38000/visionclaude/pull/65))
+- [ ] Android fixes from the end-to-end test ([#54](https://github.com/edouard38000/visionclaude/issues/54), [#55](https://github.com/edouard38000/visionclaude/issues/55), [#56](https://github.com/edouard38000/visionclaude/issues/56), [#57](https://github.com/edouard38000/visionclaude/issues/57))
+- [ ] Test script that sets the default local models ([#12](https://github.com/edouard38000/visionclaude/issues/12))
+- [ ] Phone-only Brain on Android
+- [ ] Try the Mentra Live and Brilliant Labs Halo adapters on the real glasses
+
+See the [open issues](https://github.com/edouard38000/visionclaude/issues) for the full list.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md), then:
+
+1. Fork the repository
+2. Create a branch (`git checkout -b feature/your-feature-name`)
+3. Commit your changes
+4. Push the branch and open a pull request
+
+A fix that also applies to the original project is worth sending to [mrdulasolutions/visionclaude](https://github.com/mrdulasolutions/visionclaude) as well.
+
+### Top contributors
+
+<a href="https://github.com/edouard38000/visionclaude/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=edouard38000/visionclaude" alt="Contributors" />
+</a>
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 MR Dula Solutions, the original author; the fork's changes are under the same license.
+
+## Contact
+
+Fork: [@edouard38000](https://github.com/edouard38000), [github.com/edouard38000/visionclaude](https://github.com/edouard38000/visionclaude)
+
+Original project: [@mrdulasolutions](https://github.com/mrdulasolutions), [github.com/mrdulasolutions/visionclaude](https://github.com/mrdulasolutions/visionclaude)
+
+## Acknowledgments
+
+- [@mrdulasolutions](https://github.com/mrdulasolutions) for creating VisionClaude
+- [Quentin1312](https://github.com/Quentin1312/visionclaude) and [giovan-o](https://github.com/giovan-o/visionclaude), whose forks the Windows fixes come from
+- [evalstate/mcp-webcam](https://github.com/evalstate/mcp-webcam) (MIT) for the look pattern
+- [Meta Wearables DAT](https://github.com/facebook/meta-wearables-dat-ios), [MentraBluetoothSDK](https://github.com/Mentra-Community/mentra-bluetooth-sdk-ios) (Apache-2.0) and Brilliant Labs' [brilliant_sdk](https://github.com/brilliantlabsAR/brilliant_sdk) (BSD-3)
+- [Best-README-Template](https://github.com/othneildrew/Best-README-Template) for this README's structure
+
 
 ## Disclaimer
 
 This project is not affiliated with, endorsed by, or officially connected to Anthropic, PBC, Meta Platforms, Inc., or ElevenLabs, Inc. Claude is a trademark of Anthropic. Meta, Ray-Ban, and the Meta Wearables Device Access Toolkit are trademarks of Meta Platforms, Inc. ElevenLabs is a trademark of ElevenLabs, Inc.
 
----
-
-<p align="center">
-Built by <a href="https://github.com/mrdulasolutions">@mrdulasolutions</a>
-</p>
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
