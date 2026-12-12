@@ -164,6 +164,7 @@ targets:
       - path: ClaudeVision/Glasses/ReplyVoice.swift
       - path: ClaudeVision/Services/FramePrep.swift
       - path: ClaudeVision/Glasses/Adapters/Meta/MetaGlasses.swift
+      - path: ClaudeVision/Glasses/Adapters/Meta/HEVCFrameDecoder.swift
     dependencies:
       - target: MetaTestHost
     settings:

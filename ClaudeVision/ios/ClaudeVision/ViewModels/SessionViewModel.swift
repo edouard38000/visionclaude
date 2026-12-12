@@ -443,7 +443,7 @@ class SessionViewModel: ObservableObject {
     func disconnect() {
         wantsSession = false
         AudioSessionManager.shared.stopKeepAlive()
-        speechManager.stopListening()
+        speechManager.releaseMic()
         speechManager.stopSpeaking()
         for glasses in allGlasses { glasses.stop() }
         bridge.disconnect()

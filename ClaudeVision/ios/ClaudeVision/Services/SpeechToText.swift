@@ -101,6 +101,21 @@ struct AppleSpeechRecognizer: SpeechRecognizer {
     }
 }
 
+/// Where the running mic's sound goes; nil between turns. The tap calls it
+/// on the audio thread.
+private final class AudioSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var target: ((AVAudioPCMBuffer) -> Void)?
+    func set(_ target: ((AVAudioPCMBuffer) -> Void)?) {
+        lock.lock(); self.target = target; lock.unlock()
+    }
+    func send(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); let target = self.target; lock.unlock()
+        target?(buffer)
+    }
+}
+
+
 /// Speech-to-text: turns mic audio (the iOS audio route, or PCM from the
 /// glasses) into Utterances, ending one at a pause or at the recognizer's final
 /// result. Also records the Voiceprint reading through the same input.
@@ -123,6 +138,8 @@ final class SpeechToText: ObservableObject {
     private var listenPump: Task<Void, Never>?
     private var voiceprintPump: Task<Void, Never>?
     private var tapInstalled = false
+    private var tapFormat: AVAudioFormat?
+    private let sink = AudioSink()
 
     private var silenceTimer: Timer?
     /// Whether the current listening session collects audio (fixed when it starts).
@@ -267,29 +284,50 @@ final class SpeechToText: ObservableObject {
     // MARK: iOS audio route
 
     private func startEngine(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
-        // Reset to pick up the current route (iPhone mic vs Bluetooth).
-        // A second tap on the input node crashes: drop the old one first.
-        stopEngine()
-        audioEngine.reset()
         let inputNode = audioEngine.inputNode
         // The node's ACTUAL format adapts to the active route
         // (iPhone mic = 48 kHz, Bluetooth HFP = 16 kHz).
         let format = inputNode.outputFormat(forBus: 0)
+        // The mic is still running from the last turn on the same route: just
+        // point it at the new listener. iOS refuses to START recording while
+        // the app is in the background or the phone is locked
+        // (com.apple.coreaudio.avfaudio), so the engine stays up between turns.
+        if tapInstalled, audioEngine.isRunning, let tapFormat,
+           tapFormat.sampleRate == format.sampleRate, tapFormat.channelCount == format.channelCount {
+            sink.set(onBuffer)
+            return
+        }
+        // Reset to pick up the current route (iPhone mic vs Bluetooth).
+        // A second tap on the input node crashes: drop the old one first.
+        shutdownEngine()
+        audioEngine.reset()
         // Zero channels happens during route transitions.
         guard format.channelCount > 0, format.sampleRate > 0 else {
             throw NSError(domain: "SpeechToText", code: -1,
                           userInfo: [NSLocalizedDescriptionKey: "Audio input not ready — try again"])
         }
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in onBuffer(buffer) }
+        sink.set(onBuffer)
+        let sink = self.sink
+        inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in sink.send(buffer) }
         tapInstalled = true
+        tapFormat = format
         audioEngine.prepare()
         try audioEngine.start()
     }
 
+    /// Between turns: the mic keeps running, its sound goes nowhere.
     private func stopEngine() {
+        sink.set(nil)
+    }
+
+    /// Really turns the mic off (session ended). It can then only be turned
+    /// back on with the app in the foreground.
+    func shutdownEngine() {
+        sink.set(nil)
         guard tapInstalled else { return }
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
         tapInstalled = false
+        tapFormat = nil
     }
 }
