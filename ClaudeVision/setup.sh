@@ -786,7 +786,24 @@ setup_channel_mode() {
     if [[ -f "$mcp_json" ]]; then
         print_dim ".mcp.json already exists — checking for visionclaude entry"
         if grep -q "visionclaude" "$mcp_json" 2>/dev/null; then
-            print_ok "VisionClaude already configured in .mcp.json"
+            # Point the entry at this checkout: a copied or cloned .mcp.json can hold another machine's path.
+            if python3 - "$mcp_json" "$channel_path" <<'PYEOF'
+import json, sys
+path, server = sys.argv[1], sys.argv[2]
+cfg = json.load(open(path))
+entry = cfg.setdefault("mcpServers", {}).setdefault("visionclaude", {})
+want = {"command": "bun", "args": ["run", server]}
+if entry == want:
+    sys.exit(1)
+entry.update(want)
+json.dump(cfg, open(path, "w"), indent=2)
+open(path, "a").write("\n")
+PYEOF
+            then
+                print_ok "Updated the visionclaude entry in .mcp.json to $channel_path"
+            else
+                print_ok "VisionClaude already configured in .mcp.json"
+            fi
         else
             print_warn ".mcp.json exists but doesn't have visionclaude — add it manually"
             echo -e "    ${DIM}Add this to your .mcp.json mcpServers:${RESET}"
