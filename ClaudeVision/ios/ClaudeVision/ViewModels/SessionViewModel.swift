@@ -193,8 +193,9 @@ class SessionViewModel: ObservableObject {
                 if status == "connected" {
                     self.errorMessage = nil
                     try? AudioSessionManager.shared.configureForVoiceChat()
-                    self.resumeListening()
                     self.startActiveGlasses()
+                    // Last: glasses that start clear errorMessage, and the mic can be refused.
+                    self.resumeListening()
                 }
             }
         }

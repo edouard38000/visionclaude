@@ -158,6 +158,20 @@ final class SessionQuestionTests: XCTestCase {
         XCTAssertEqual(session.state, .listening)
     }
 
+    /// iOS can refuse the mic then, with the phone locked for example.
+    func testTheScreenSaysWhyTheAppCannotListenAgainAfterAReconnect() async {
+        session.bridge.retryWaits = [0.05]
+        await ask("What is this?")
+        mic.refusal = CocoaError(.featureUnsupported)
+        glasses.stop()
+
+        channel.hangUp()
+        await waitUntilWelcomed()
+
+        XCTAssertEqual(session.state, .idle)
+        XCTAssertNotNil(session.errorMessage)
+    }
+
     func testAfterFiveTriesTheMicAndTheCameraGoOffAndTheAppSaysSo() async {
         session.bridge.retryWaits = [0.05, 0.05, 0.05, 0.05, 0.05]
         var retrying: [Bool] = []
