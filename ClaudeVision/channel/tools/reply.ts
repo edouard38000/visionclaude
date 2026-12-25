@@ -1,8 +1,5 @@
 // reply and edit_message: Claude's answers to the phone.
-import { copyFileSync, mkdirSync } from 'fs'
-import { extname, join } from 'path'
 import { logActivity } from '../activity'
-import { OUTBOX_DIR } from '../config'
 import { log } from '../log'
 import { broadcast, nextId } from '../phones'
 import { prepareVoice } from '../voice'
@@ -18,7 +15,6 @@ export const replyTool: Tool = {
       properties: {
         text: { type: 'string', description: 'The reply text' },
         reply_to: { type: 'string', description: 'Message ID to reply to (optional)' },
-        files: { type: 'array', items: { type: 'string' }, description: 'File paths to attach' },
       },
       required: ['text'],
     },
@@ -29,15 +25,6 @@ export const replyTool: Tool = {
 
     // The phone streams the Reply voice from this URL (made on request, see voice.ts)
     const audioUrl = prepareVoice(text)
-
-    // Handle file attachments
-    const files = (args.files as string[] | undefined) ?? []
-    if (files[0]) {
-      mkdirSync(OUTBOX_DIR, { recursive: true })
-      const ext = extname(files[0]).toLowerCase()
-      const out = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`
-      copyFileSync(files[0], join(OUTBOX_DIR, out))
-    }
 
     broadcast({ type: 'reply', id, text, audio_url: audioUrl })
     logActivity({ ts: new Date().toISOString(), direction: 'out', source: 'claude', text: text.slice(0, 100) })

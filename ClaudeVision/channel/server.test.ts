@@ -161,40 +161,19 @@ function inboxFiles(): string[] {
   }
 }
 
-function outboxFiles(): string[] {
-  try {
-    return readdirSync(join(stateDir, 'outbox'))
-  } catch {
-    return []
-  }
-}
-
 // ── MCP tools ───────────────────────────────────────────────────────────────
 
 test('lists the reply, edit_message and look tools', async () => {
   const { tools } = await client.listTools()
   expect(tools.map(t => t.name).sort()).toEqual(['edit_message', 'look', 'reply'])
   const reply = tools.find(t => t.name === 'reply')!
+  // No option for files: the phone can't receive one.
+  expect(Object.keys(reply.inputSchema.properties ?? {}).sort()).toEqual(['reply_to', 'text'])
   expect(reply.inputSchema.required).toEqual(['text'])
 })
 
-test('reply tool copies an attached file to the outbox', async () => {
-  const src = join(stateDir, 'attach-src.txt')
-  writeFileSync(src, 'attachment body')
-  const before = new Set(outboxFiles())
-  const result = await client.callTool({ name: 'reply', arguments: { text: 'with a file', files: [src] } })
-  expect(result.isError).toBeFalsy()
-  const added = outboxFiles().filter(f => !before.has(f))
-  expect(added.length).toBe(1)
-  expect(added[0]).toMatch(/^\d+-[a-z0-9]+\.txt$/)
-  expect(readFileSync(join(stateDir, 'outbox', added[0]), 'utf8')).toBe('attachment body')
-})
-
-test('reply tool reports an error for a missing attachment', async () => {
-  const result = await client.callTool({
-    name: 'reply',
-    arguments: { text: 'bad file', files: [join(stateDir, 'does-not-exist.txt')] },
-  })
+test('a tool call that fails is reported as an error', async () => {
+  const result = await client.callTool({ name: 'reply', arguments: {} }) // no text
   expect(result.isError).toBe(true)
   const content = result.content as Array<{ type: string; text: string }>
   expect(content[0].text).toStartWith('reply: ')
