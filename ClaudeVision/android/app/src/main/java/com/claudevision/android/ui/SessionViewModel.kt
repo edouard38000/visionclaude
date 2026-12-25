@@ -51,7 +51,10 @@ data class SessionState(
     val transcript: List<Line> = emptyList(),
     val error: String? = null,
     val offeredBrains: List<OfferedBrain> = emptyList(),
-)
+) {
+    /** One message at a time: the next one waits for the Reply. */
+    val canSend: Boolean get() = phase != Phase.THINKING
+}
 
 /** The channel is lost (#56): tried again, or given up, and then [error] says why. */
 fun SessionState.afterLoss(retrying: Boolean, error: String): SessionState = when {
@@ -167,14 +170,19 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() {
         connectWatch?.cancel()
-        speech.stop()
-        replyVoice.stop()
+        stopDevices()
         channel.disconnect()
         gateway.resetConversation()
+        _state.update { it.copy(connection = Connection.DISCONNECTED, phase = Phase.IDLE, activeBrain = null, partial = "") }
+    }
+
+    /** Microphone, voice and camera off: none of them stays on once the session is over. */
+    private fun stopDevices() {
+        speech.stop()
+        replyVoice.stop()
         phoneCamera.stop()
         meta.stop()
         audioRoute.usePhone()
-        _state.update { it.copy(connection = Connection.DISCONNECTED, phase = Phase.IDLE, activeBrain = null, partial = "") }
     }
 
     fun selectGlasses(id: String) {
@@ -234,13 +242,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(phase = Phase.IDLE, partial = "") }
     }
 
-    fun sendText(text: String) {
+    /** Sends typed words; false when it can't yet, and then they have to stay on screen. */
+    fun sendText(text: String): Boolean {
+        if (!_state.value.canSend) return false
         viewModelScope.launch { handleUtterance(text) }
+        return true
     }
 
     private suspend fun handleUtterance(raw: String) {
         val text = raw.trim()
-        if (text.isEmpty() || _state.value.phase == Phase.THINKING) return
+        if (text.isEmpty() || !_state.value.canSend) return
         speech.stop()
         replyVoice.stop()
         _state.update { it.copy(transcript = it.transcript + Line(true, text), partial = "", phase = Phase.THINKING, error = null) }
@@ -367,6 +378,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Phone-only is the last resort; Android has no on-device Brain yet (iOS #32 is MLX). */
     private fun noBrainLeft() {
+        stopDevices()
         _state.update { it.copy(activeBrain = BrainChoice.Phone, connection = Connection.DISCONNECTED) }
         showError("No Brain can answer: the computer can't be reached, and phone-only isn't on Android yet.")
     }

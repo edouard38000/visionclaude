@@ -4,7 +4,9 @@ import com.claudevision.android.core.BrainChoice
 import com.claudevision.android.core.OfferedBrain
 import com.claudevision.android.net.GatewayException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What the screen says when the computer goes away. */
@@ -36,6 +38,13 @@ class SessionStateTest {
     @Test fun aLossAfterDisconnectChangesNothing() {
         val off = SessionState()
         for (retrying in listOf(true, false)) assertEquals(off, off.afterLoss(retrying, error = "can't reach it"))
+    }
+
+    // Typing while a Reply is on its way
+
+    @Test fun typedWordsWaitUntilTheReplyIsThere() {
+        assertFalse("Send would drop them", connected.copy(phase = Phase.THINKING).canSend)
+        for (phase in listOf(Phase.IDLE, Phase.LISTENING, Phase.SPEAKING)) assertTrue("$phase", connected.copy(phase = phase).canSend)
     }
 
     // Asking for the gateway's Brains (#57)
