@@ -226,11 +226,12 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
         speechToText.stopListening()
     }
 
-    /// Turns the mic fully off (end of session). stopListening keeps it
-    /// running so the next turn can listen with the phone locked.
+    /// Turns the mic fully off: the session ended, the wearer muted it, or it
+    /// was only on for a Voiceprint reading. stopListening keeps it running so
+    /// the next turn can listen with the phone locked.
     func releaseMic() {
         speechToText.stopListening()
-        speechToText.shutdownEngine()
+        speechToText.turnMicOff()
     }
 
     // MARK: - Voiceprint recording (Owner-only listening)
