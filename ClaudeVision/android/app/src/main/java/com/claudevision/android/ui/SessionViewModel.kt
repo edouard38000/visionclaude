@@ -53,6 +53,19 @@ data class SessionState(
     val offeredBrains: List<OfferedBrain> = emptyList(),
 )
 
+/** The channel is lost (#56): tried again, or given up, and then [error] says why. */
+fun SessionState.afterLoss(retrying: Boolean, error: String): SessionState = when {
+    connection == Connection.DISCONNECTED -> this // Disconnect was pressed first.
+    retrying -> copy(connection = Connection.CONNECTING, phase = if (phase == Phase.SPEAKING) phase else Phase.IDLE, partial = "")
+    else -> copy(connection = Connection.DISCONNECTED, phase = Phase.IDLE, error = error)
+}
+
+/** The gateway's [answer] to which Brains it has. None is only an error in Gateway mode: the channel has no /config (#57). */
+fun SessionState.withBrains(answer: Result<List<OfferedBrain>>, gatewayMode: Boolean): SessionState = copy(
+    offeredBrains = answer.getOrDefault(emptyList()),
+    error = answer.exceptionOrNull()?.takeIf { gatewayMode }?.let { "Gateway /config unreachable: ${it.message}" } ?: error,
+)
+
 /**
  * The session (iOS SessionViewModel): connects to the chosen Brain, turns each
  * Utterance into a message, voices each Reply, answers every Look with a Frame
@@ -72,7 +85,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val systemVoice = SystemVoice(app)
     private val replyVoice = ReplyVoice(app, systemVoice)
 
-    private val channel = ChannelClient(_settings.value.channel) { message ->
+    private val channel = ChannelClient(
+        _settings.value.channel,
+        onLost = { retrying -> viewModelScope.launch { onChannelLost(retrying) } },
+    ) { message ->
         viewModelScope.launch { onChannel(message) }
     }
     private val gateway = GatewayClient(_settings.value.channel)
@@ -98,6 +114,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val next = change(_settings.value)
         _settings.value = next
         store.save(next)
+        // Half typed: a session that is on keeps the last Address and Port that can work.
+        if (next.channel.problem != null) return
         channel.config = next.channel
         gateway.config = next.channel
     }
@@ -124,15 +142,22 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun connectChannel() {
-        channel.connect()
         connectWatch?.cancel()
         connectWatch = viewModelScope.launch {
             delay(CONNECT_TIMEOUT_MS)
-            if (!channel.isConnected.value) {
-                showError("Can't reach Claude Code at ${_settings.value.channel.baseUrl}. Is the channel running, and the Address, Port and Channel Token right?")
-            }
+            if (!channel.isConnected.value) showError(cantReachChannel())
         }
+        channel.connect()
     }
+
+    /** The mic waits while the channel is tried again; after the last attempt everything stops, as with Disconnect. */
+    private fun onChannelLost(retrying: Boolean) {
+        _state.update { it.afterLoss(retrying, cantReachChannel()) }
+        if (retrying) speech.stop() else disconnect()
+    }
+
+    private fun cantReachChannel(): String =
+        "Can't reach Claude Code at ${channel.config.baseUrl}. Is the channel running, and the Address, Port and Channel Token right?"
 
     private suspend fun startGlasses() {
         val g = glasses
@@ -153,10 +178,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectGlasses(id: String) {
-        val wasConnected = _state.value.connection == Connection.CONNECTED
+        val sessionOn = _state.value.connection != Connection.DISCONNECTED
         glasses.stop()
         updateSettings { it.copy(glasses = id) }
-        if (wasConnected) viewModelScope.launch { startGlasses() }
+        if (sessionOn) viewModelScope.launch { startGlasses() }
     }
 
     fun registerMeta(activity: Activity) = meta.register(activity)
@@ -263,10 +288,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshBrains() {
         viewModelScope.launch {
-            val offered = runCatching { gateway.fetchConfig().brains.orEmpty() }
-                .onFailure { showError("Gateway /config unreachable: ${it.message}") }
-                .getOrDefault(emptyList())
-            _state.update { it.copy(offeredBrains = offered) }
+            val answer = runCatching { gateway.fetchConfig().brains.orEmpty() }
+            _state.update { it.withBrains(answer, gatewayMode = _settings.value.brain is BrainChoice.Gateway) }
         }
     }
 
