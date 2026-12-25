@@ -47,6 +47,21 @@ class SessionStateTest {
         for (phase in listOf(Phase.IDLE, Phase.LISTENING, Phase.SPEAKING)) assertTrue("$phase", connected.copy(phase = phase).canSend)
     }
 
+    // Mute
+
+    @Test fun theMicComesBackAfterAConnectAndAfterAReply() {
+        assertTrue(connected.listensAgain)
+        for (phase in Phase.entries - Phase.IDLE) assertFalse("$phase", connected.copy(phase = phase).listensAgain)
+        for (connection in Connection.entries - Connection.CONNECTED) assertFalse("$connection", connected.copy(connection = connection).listensAgain)
+    }
+
+    @Test fun muteHoldsThroughAReplyAndALostConnection() {
+        val muted = connected.copy(muted = true)
+        val connectedAgain = muted.afterLoss(retrying = true, error = "can't reach it").copy(connection = Connection.CONNECTED)
+        assertFalse("the mic is on again after a Reply", muted.listensAgain)
+        assertFalse("the mic is on again after a reconnect", connectedAgain.listensAgain)
+    }
+
     // Asking for the gateway's Brains (#57)
 
     @Test fun noGatewayIsOnlyAnErrorInGatewayMode() {

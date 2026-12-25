@@ -32,6 +32,9 @@ import com.claudevision.android.core.BrainChoice
 import com.claudevision.android.core.BrainRouter
 import com.claudevision.android.core.ChannelConfig
 import com.claudevision.android.core.ChannelConfig.Problem
+import kotlinx.coroutines.delay
+
+private const val TYPING_PAUSE_MS = 800L
 
 @Composable
 fun SettingsScreen(session: SessionViewModel, activity: Activity, onDone: () -> Unit) {
@@ -39,7 +42,12 @@ fun SettingsScreen(session: SessionViewModel, activity: Activity, onDone: () -> 
     val state by session.state.collectAsStateWithLifecycle()
     val problem = settings.channel.problem
     val badAddress = problem == Problem.ADDRESS && settings.address.isNotEmpty()
-    LaunchedEffect(settings.address) { if (problem == null) session.refreshBrains() }
+    // Once the typing pauses: the question carries the token, and not every half-typed address should get it.
+    LaunchedEffect(settings.channel) {
+        if (problem != null) return@LaunchedEffect
+        delay(TYPING_PAUSE_MS)
+        session.refreshBrains()
+    }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
