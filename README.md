@@ -266,6 +266,8 @@ Point your camera at something and ask. The sections below cover what the app ca
 - **STT**: Apple Speech Recognition in the phone's language (English if Apple can't both hear and speak it), on-device when iOS has that language's model
 - **TTS**: ElevenLabs Eleven v4 Turbo (then Flash v2.5), streamed so the Reply voice starts while the rest is still arriving, or Apple TTS fallback
 - Tap-to-interrupt: stop Claude mid-sentence
+- The mic button turns listening on and off, and off lasts until you tap it again. **Disconnect** in Settings ends the session
+- With Claude Code, if the computer goes away, the app tries again five times, then turns the mic and the camera off and says so
 - Bluetooth mic routing for hands-free glasses operation
 - Configurable from the web dashboard or iOS app settings
 
@@ -340,7 +342,7 @@ npm install && npm run build && npm start
 
 Gateway Mode auto-discovers MCP servers from your Claude Desktop config and skills from your local repos. It uses the Claude API directly instead of going through Claude Code.
 
-**Lock it with a key.** Without one, anyone on your network can use the gateway. Set `GATEWAY_API_KEY` in `ClaudeVision/server/.env` and restart the gateway: every request except `/health` must then send that key, as `Authorization: Bearer <key>` or in an `X-Gateway-Key` header. The Android app sends what is in its **Channel Token** field.
+**Lock it with a key.** Without one, anyone on your network can use the gateway. Set `GATEWAY_API_KEY` in `ClaudeVision/server/.env` and restart the gateway: every request except `/health` must then send that key, as `Authorization: Bearer <key>` or in an `X-Gateway-Key` header. The iPhone app sends what you type in its Settings under **Gateway Key**, and the Android app what is in its **Channel Token** field.
 
 #### Other Brains (Gateway Mode)
 
@@ -389,7 +391,7 @@ The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and op
 
 `GET /config` lists them (`brains`: name, vision, tools, and `local` when it runs on the computer) and names the one answering (`brain`). `POST /config {"brain": "ollama"}` switches it, with that Brain's own model.
 
-In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. If the gateway is locked with a key (`GATEWAY_API_KEY`), type that key in Settings → Gateway Key. Phone-only means the iPhone answers by itself, with no computer: simple questions about the Frame, in 1 to 3 spoken sentences. It runs Apple's on-device model when Apple Intelligence is on and ready, and otherwise Qwen2-VL 2B (4-bit) with MLX, a 1.26 GB download you start once, while online, in Settings → Phone-only Brain (it shows the size and asks first; a question never starts the download). It needs iOS 27 or later; on older iOS, or before the download, the app says no Brain can be reached. Phone-only can also be picked as the Brain in Settings. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
+In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. If the gateway is locked with a key (`GATEWAY_API_KEY`), type that key in the iPhone app's Settings, under **Gateway Key**. Phone-only means the iPhone answers by itself, with no computer: simple questions about the Frame, in 1 to 3 spoken sentences. It runs Apple's on-device model when Apple Intelligence is on and ready, and otherwise Qwen2-VL 2B (4-bit) with MLX, a 1.26 GB download you start once, while online, in Settings → Phone-only Brain (it shows the size and asks first; a question never starts the download). It needs iOS 27 or later; on older iOS, or before the download, the app says no Brain can be reached. Phone-only can also be picked as the Brain in Settings. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
 
 ##### Local model on the computer (Ollama)
 
