@@ -116,6 +116,13 @@ struct SettingsView: View {
                     .shadow(color: isConnected ? .green.opacity(0.5) : .clear, radius: 4)
             }
             .padding(.vertical, 4)
+
+            if session.wantsSession {
+                Button("Disconnect", role: .destructive) {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    session.disconnect()
+                }
+            }
         }
     }
 

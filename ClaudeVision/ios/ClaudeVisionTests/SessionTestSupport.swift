@@ -10,19 +10,20 @@ import XCTest
 @MainActor
 func makeSession(config: ClaudeConfig = ClaudeConfig(),
                  recognizer: SpeechRecognizer = FakeRecognizer(finalText: ""),
-                 glasses: FakePhoneGlasses? = nil) -> (session: SessionViewModel, mic: FakeMic) {
+                 glasses: [FakePhoneGlasses]? = nil) -> (session: SessionViewModel, mic: FakeMic) {
     let mic = FakeMic()
     let speechToText = SpeechToText(recognizer: recognizer, audioRouteMic: mic)
     let session = SessionViewModel(config: config, ownerVoice: OwnerVoiceConfig(),
-                                   glasses: [glasses ?? FakePhoneGlasses()],
+                                   glasses: glasses ?? [FakePhoneGlasses()],
                                    speechManager: SilentVoice(speechToText: speechToText))
     return (session, mic)
 }
 
 /// The same with the channel up, as after Connect.
 @MainActor
-func makeConnectedSession() async -> (session: SessionViewModel, mic: FakeMic) {
-    let (session, mic) = makeSession()
+func makeConnectedSession(config: ClaudeConfig = ClaudeConfig(),
+                          glasses: [FakePhoneGlasses]? = nil) async -> (session: SessionViewModel, mic: FakeMic) {
+    let (session, mic) = makeSession(config: config, glasses: glasses)
     session.bridge.isConnected = true
     await waitUntil("the session is connected") { session.isConnected }
     return (session, mic)
@@ -52,10 +53,13 @@ func mainRunLoopTurn() async {
 @MainActor
 final class FakeMic: AudioRouteMic {
     private(set) var isOn = false
+    /// iOS refuses to record. The real mic is then set up already, but gives no sound.
+    var refusal: Error?
     private var onBuffer: ((AVAudioPCMBuffer) -> Void)?
 
     func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
         isOn = true
+        if let refusal { throw refusal }
         self.onBuffer = onBuffer
     }
 
@@ -113,17 +117,24 @@ final class SilentVoice: SpeechManager {
 }
 
 /// The phone as the active glasses: its mic is the iOS audio route, and its
-/// camera never has a picture, but it can see codes.
+/// camera never has a picture, but it can see codes. With `isWearable`, glasses
+/// that work as a Bluetooth headset.
 @MainActor
 final class FakePhoneGlasses: Glasses {
-    let id = "phone"
+    let id: String
     let displayName = "Phone"
     let icon = "iphone"
     let channelSource = "iphone"
-    let capabilities = GlassesCapabilities(
-        camera: .liveVideo, mic: .iosAudioRoute, speaker: .iosAudioRoute,
-        maxPhotoSize: CGSize(width: 1920, height: 1080), isWearable: false
-    )
+    let capabilities: GlassesCapabilities
+
+    init(id: String = "phone", isWearable: Bool = false) {
+        self.id = id
+        capabilities = GlassesCapabilities(
+            camera: .liveVideo, mic: .iosAudioRoute, speaker: .iosAudioRoute,
+            maxPhotoSize: CGSize(width: 1920, height: 1080), isWearable: isWearable
+        )
+    }
+
     @Published private(set) var status: GlassesStatus = .disconnected
     var statusPublisher: AnyPublisher<GlassesStatus, Never> { $status.eraseToAnyPublisher() }
 
@@ -149,10 +160,13 @@ final class FakeComputer: URLProtocol {
     enum Server { case channel, gateway }
     static var server = Server.channel
     static var secret = ""
+    /// Switched off, or on another network.
+    static var isGone = false
 
     static func start(_ server: Server, secret: String = "") {
         self.server = server
         self.secret = secret
+        isGone = false
         URLProtocol.registerClass(self)
     }
 
@@ -186,6 +200,10 @@ final class FakeComputer: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        guard !Self.isGone else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
         let (status, json) = answer()
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -264,12 +282,8 @@ final class InternetMonitor: Sendable {
 
 final class AudioSessionManager {
     static let shared = AudioSessionManager()
-    /// iOS says no to the voice session, as it does during a phone call.
-    var refusal: Error?
 
-    func configureForVoiceChat() throws {
-        if let refusal { throw refusal }
-    }
+    func configureForVoiceChat() throws {}
     func activateForPlayback() throws {}
     func startKeepAlive() {}
     func stopKeepAlive() {}

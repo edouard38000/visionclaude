@@ -554,7 +554,7 @@ struct ContentView: View {
                 triggerHaptic(viewModel.state == .speaking ? .rigid : .medium)
                 if viewModel.state == .speaking {
                     viewModel.interruptSpeaking()
-                } else if viewModel.isConnected {
+                } else if viewModel.isConnected || viewModel.isListening {
                     viewModel.toggleListening()
                 } else {
                     Task { await viewModel.connect() }

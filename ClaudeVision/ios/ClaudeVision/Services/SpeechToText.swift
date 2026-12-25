@@ -305,10 +305,10 @@ final class SpeechToText: ObservableObject {
         return audio
     }
 
-    /// Really turns the mic off. It can then only be turned back on with the
-    /// app in the foreground.
+    /// Really turns the mic off, unless a Voiceprint reading uses it. It can then
+    /// only be turned back on with the app in the foreground.
     func turnMicOff() {
-        audioRouteMic.turnOff()
+        if !isRecordingVoiceprint { audioRouteMic.turnOff() }
     }
 }
 

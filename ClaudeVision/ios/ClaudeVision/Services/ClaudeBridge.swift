@@ -22,8 +22,9 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     var onFrameRequest: ((FrameRequest) -> Void)?  // look (ticket #6)
     var onDisconnect: (() -> Void)?
     /// The channel dropped by itself (not `disconnect()`): a question still
-    /// waiting may never be answered.
-    var onConnectionLost: (() -> Void)?
+    /// waiting may never be answered. Not `retrying`: that was the last try, and
+    /// nothing more happens until the next `connectWebSocket()`.
+    var onConnectionLost: ((_ retrying: Bool) -> Void)?
     /// A question could not be sent.
     var onSendFailed: (() -> Void)?
 
@@ -32,8 +33,10 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     private var config: ClaudeConfig
     private var conversationId: String?
     private var reconnectAttempts = 0
-    private let maxReconnectAttempts = 5
-    private var isManualDisconnect = false
+    /// Seconds before each try to connect again after a lost connection. The tests shorten them.
+    var retryWaits: [TimeInterval] = [2, 4, 6, 8, 10]
+    /// The next of those tries, for `disconnect()` or a new connection to cancel.
+    private var plannedRetry: DispatchWorkItem?
     private var pingTimer: Timer?
 
     init(config: ClaudeConfig) {
@@ -48,9 +51,12 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     // MARK: - Channel Mode (WebSocket)
 
     func connectWebSocket() {
-        isManualDisconnect = false
+        plannedRetry?.cancel()
         reconnectAttempts = 0
+        openWebSocket()
+    }
 
+    private func openWebSocket() {
         // One socket at a time: a reconnect (or a connect on returning to the
         // foreground) replaces the old one, whose late callbacks are ignored, so
         // the server never holds two sockets that each get every reply (#51).
@@ -75,7 +81,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     }
 
     func disconnect() {
-        isManualDisconnect = true
+        plannedRetry?.cancel()
         pingTimer?.invalidate()
         pingTimer = nil
         webSocket?.cancel(with: .goingAway, reason: nil)
@@ -102,7 +108,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
                 self.receiveMessage(on: task) // Keep listening
             case .failure(let error):
                 print("[Bridge] WebSocket receive error: \(error)")
-                DispatchQueue.main.async { self.connectionLost() }
+                DispatchQueue.main.async { self.connectionLost(task) }
             }
         }
     }
@@ -298,23 +304,26 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     // MARK: - Reconnection
 
-    private func connectionLost() {
+    /// A channel that says goodbye is reported twice, by the failed receive and
+    /// by the close: it is one loss, and starts one try.
+    private func connectionLost(_ lost: URLSessionWebSocketTask) {
+        guard lost === webSocket else { return }
+        webSocket = nil
+        lost.cancel(with: .goingAway, reason: nil)
         isConnected = false
-        onConnectionLost?()
-        attemptReconnect()
-    }
 
-    private func attemptReconnect() {
-        guard !isManualDisconnect, reconnectAttempts < maxReconnectAttempts else {
+        guard reconnectAttempts < retryWaits.count else {
             print("[Bridge] Giving up reconnection after \(reconnectAttempts) attempts")
+            onConnectionLost?(false)
             return
         }
+        let delay = retryWaits[reconnectAttempts]
         reconnectAttempts += 1
-        let delay = min(Double(reconnectAttempts) * 2.0, 10.0)
         print("[Bridge] Reconnecting in \(delay)s (attempt \(reconnectAttempts))")
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            self?.connectWebSocket()
-        }
+        let retry = DispatchWorkItem { [weak self] in self?.openWebSocket() }
+        plannedRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: retry)
+        onConnectionLost?(true)
     }
 
     private func startPingTimer() {
@@ -336,10 +345,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
         print("[Bridge] WebSocket closed: \(closeCode)")
-        DispatchQueue.main.async { [weak self] in
-            guard let self, webSocketTask === self.webSocket else { return }
-            self.connectionLost()
-        }
+        DispatchQueue.main.async { [weak self] in self?.connectionLost(webSocketTask) }
     }
 
     func resetConversation() {

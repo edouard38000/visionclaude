@@ -10,6 +10,7 @@ final class SessionQuestionTests: XCTestCase {
     private var channel: FakeChannel!
     private var recognizer: ScriptedRecognizer!
     private var glasses: FakePhoneGlasses!
+    private var mic: FakeMic!
     private var session: SessionViewModel!
     private var voice: SilentVoice { session.speechManager as! SilentVoice }
 
@@ -22,7 +23,7 @@ final class SessionQuestionTests: XCTestCase {
         config.gatewayPort = channel.port
         recognizer = ScriptedRecognizer()
         glasses = FakePhoneGlasses()
-        session = makeSession(config: config, recognizer: recognizer, glasses: glasses).session
+        (session, mic) = makeSession(config: config, recognizer: recognizer, glasses: [glasses])
         await connect()
     }
 
@@ -33,8 +34,14 @@ final class SessionQuestionTests: XCTestCase {
     }
 
     private func connect() async {
+        glasses.stop()
         await session.connect()
-        await waitUntil("the session is connected") { session.isConnected && session.state == .idle }
+        await waitUntilWelcomed()
+    }
+
+    /// Waits until the session has dealt with the channel's welcome: that starts the glasses.
+    private func waitUntilWelcomed() async {
+        await waitUntil("the session is connected") { session.isConnected && glasses.status == .connected }
     }
 
     /// Says `question`. The app hears it only if it listens, and Claude gets it
@@ -44,8 +51,9 @@ final class SessionQuestionTests: XCTestCase {
         await waitUntil("Claude got \"\(question)\"", file: file, line: line) { channel.questions.last == question }
     }
 
+    /// The same after a tap on the mic button, unless the app listens already.
     private func ask(_ question: String, file: StaticString = #filePath, line: UInt = #line) async {
-        session.startListening()
+        if !session.speechManager.isListening { session.toggleListening() }
         await say(question, file: file, line: line)
     }
 
@@ -58,8 +66,10 @@ final class SessionQuestionTests: XCTestCase {
         await waitUntil("the app stopped waiting for the answer") { !session.isProcessing }
         XCTAssertEqual(session.state, .disconnected)
 
-        await waitUntil("the app connected again by itself") { session.bridge.isConnected }
-        await ask("And now?")
+        await waitUntil("the app connected and listens again, by itself") {
+            session.bridge.isConnected && session.speechManager.isListening
+        }
+        await say("And now?")
     }
 
     func testAfterDisconnecting() async {
@@ -69,6 +79,7 @@ final class SessionQuestionTests: XCTestCase {
         XCTAssertFalse(session.isProcessing)
 
         await connect()
+        XCTAssertFalse(mic.isOn, "Connect alone doesn't turn it on")
         await ask("And now?")
     }
 
@@ -130,6 +141,111 @@ final class SessionQuestionTests: XCTestCase {
         await waitUntil("the app says it wasn't sent") { session.transcript.last?.text == Self.notSent }
         XCTAssertFalse(session.isProcessing)
         XCTAssertEqual(session.state, .disconnected)
+    }
+
+    // MARK: A connection that is lost
+
+    /// The phone goes on hearing by itself while the app connects again.
+    func testTheScreenSaysTheAppStillListensAfterAReconnect() async {
+        session.bridge.retryWaits = [0.05, 0.05, 0.05, 0.05, 0.05]
+        session.toggleListening()
+        glasses.stop()
+
+        channel.hangUp()
+        await waitUntilWelcomed()
+
+        XCTAssertTrue(session.speechManager.isListening)
+        XCTAssertEqual(session.state, .listening)
+    }
+
+    func testAfterFiveTriesTheMicAndTheCameraGoOffAndTheAppSaysSo() async {
+        session.bridge.retryWaits = [0.05, 0.05, 0.05, 0.05, 0.05]
+        var retrying: [Bool] = []
+        let onConnectionLost = session.bridge.onConnectionLost
+        session.bridge.onConnectionLost = { willRetry in
+            retrying.append(willRetry)
+            onConnectionLost?(willRetry)
+        }
+        session.toggleListening()
+        XCTAssertTrue(mic.isOn)
+
+        channel.stop()
+        await waitUntil("the app says so") {
+            session.transcript.last?.text.hasPrefix("Can't reach Claude Code at http://127.0.0.1:") == true
+        }
+
+        XCTAssertEqual(retrying, [true, true, true, true, true, false], "the connection, then five tries")
+        XCTAssertFalse(mic.isOn)
+        XCTAssertEqual(glasses.status, .disconnected)
+        XCTAssertEqual(session.state, .disconnected)
+    }
+
+    /// The channel would welcome the app back, but the person has moved on: to
+    /// nothing at all, or to a Brain of the gateway.
+    func testDisconnectingCancelsTheNextTry() async throws {
+        session.bridge.retryWaits = [1]
+        channel.hangUp()
+        await waitUntil("the screen says so") { session.state == .disconnected }
+
+        session.disconnect()
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+
+        XCTAssertFalse(session.bridge.isConnected)
+        XCTAssertEqual(session.state, .disconnected)
+    }
+
+    // MARK: Muted stays muted
+
+    func testTheAppStaysMutedAfterALateAnswer() async {
+        await ask("What is this?")
+        session.toggleListening()
+        session.toggleListening()
+
+        channel.reply("A red mug.")
+        await waitUntil("the answer is spoken") { session.state == .speaking }
+        voice.finish()
+
+        await waitUntil("the app is ready") { session.state == .idle }
+        XCTAssertFalse(mic.isOn)
+    }
+
+    func testMutingWhileTheConnectionIsAwayCounts() async {
+        session.bridge.retryWaits = [0.5]
+        session.toggleListening()
+        glasses.stop()
+        channel.hangUp()
+        await waitUntil("the app noticed") { !session.bridge.isConnected }
+        XCTAssertTrue(session.isListening)
+
+        session.toggleListening()
+        XCTAssertFalse(mic.isOn)
+
+        await waitUntilWelcomed()
+        XCTAssertFalse(mic.isOn)
+        XCTAssertEqual(session.state, .idle)
+    }
+
+    func testTheAppStaysMutedAfterATypedQuestion() async {
+        await session.sendText("What is this?")
+        channel.reply("A red mug.")
+        await waitUntil("the answer is spoken") { session.state == .speaking }
+        voice.finish()
+
+        await waitUntil("the app is ready") { session.state == .idle }
+        XCTAssertFalse(mic.isOn)
+    }
+
+    /// The app listens again by itself 0.3 s after the stop button.
+    func testTheAppStaysMutedAfterStoppingAnAnswer() async throws {
+        await session.sendText("What is this?")
+        channel.reply("A red mug.")
+        await waitUntil("the answer is spoken") { session.state == .speaking }
+
+        session.interruptSpeaking()
+        try await Task.sleep(nanoseconds: 500_000_000)
+
+        XCTAssertEqual(session.state, .idle)
+        XCTAssertFalse(mic.isOn)
     }
 
     // MARK: What stays one at a time
@@ -197,6 +313,8 @@ final class SessionQuestionTests: XCTestCase {
 
         XCTAssertEqual(session.phoneBrain.questions, ["What is this?"])
         XCTAssertEqual(session.transcript.last?.text, "An answer from the phone.")
+        (session.speechManager as? SilentVoice)?.finish()
+        await waitUntil("the app is ready for the next one") { session.state == .idle }
     }
 }
 
@@ -206,6 +324,7 @@ final class SessionQuestionTests: XCTestCase {
 private final class FakeChannel: @unchecked Sendable {
     private let listener: NWListener
     private var phones: [NWConnection] = []
+    private var isStopped = false
     private(set) var questions: [String] = []
 
     init() throws {
@@ -230,12 +349,22 @@ private final class FakeChannel: @unchecked Sendable {
         phones = []
     }
 
+    /// Says goodbye to every phone and takes no new ones, as when Claude Code quits.
     func stop() {
+        isStopped = true
         listener.cancel()
-        hangUp()
+        let goodbye = NWProtocolWebSocket.Metadata(opcode: .close)
+        goodbye.closeCode = .protocolCode(.goingAway)
+        for phone in phones {
+            phone.send(content: nil, contentContext: .init(identifier: "close", metadata: [goodbye]),
+                       isComplete: true, completion: .contentProcessed { _ in phone.cancel() })
+        }
+        phones = []
     }
 
     private func greet(_ phone: NWConnection) {
+        // The listener can still let one in while it closes.
+        guard !isStopped else { return phone.cancel() }
         phones.append(phone)
         phone.start(queue: .main)
         send(["type": "status", "status": "connected"], to: phone)
