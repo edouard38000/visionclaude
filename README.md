@@ -292,6 +292,7 @@ Point your camera at something and ask. The sections below cover what the app ca
 #### Security
 - **Shared secret token** — auto-generated, required for all connections
 - Token stored at `~/.claude/channels/visionclaude/.channel-token` (owner-only permissions)
+- Pictures from the phone stay on your computer for 7 days, in `~/.claude/channels/visionclaude/inbox`, then the channel deletes them. It only deletes names that start with `frame-`: pictures from older versions don't, so they stay until you delete them yourself
 - Health endpoint is public; everything else requires auth
 - The dashboard (`/`), `/token` and `/local-ip` answer only a browser on the computer itself, at `http://localhost:18790`. They refuse (403) any other peer, any Host other than `localhost`, `127.0.0.1` or `[::1]`, and any request carrying a proxy header (`X-Forwarded-For`, `Forwarded`, `Tailscale-User-Login`…). Tailscale Serve connects from 127.0.0.1 for a remote device, so its requests are refused too: the token never reaches the tailnet or the LAN. The phone never needs these routes; it uses the token you pasted into Settings.
 - Override with `VISIONCLAUDE_TOKEN=your-custom-token` env var
