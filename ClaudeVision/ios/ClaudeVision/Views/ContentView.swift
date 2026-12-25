@@ -259,6 +259,9 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 ForEach(viewModel.modeManager.activeMode.quickActions, id: \.self) { action in
                     Button {
+                        // The bar goes with the first tap: a double tap must not ask twice.
+                        guard showQuickActions else { return }
+                        showQuickActions = false
                         triggerHaptic(.light)
                         textInput = action
                         sendTextInput()
@@ -551,7 +554,7 @@ struct ContentView: View {
                 triggerHaptic(viewModel.state == .speaking ? .rigid : .medium)
                 if viewModel.state == .speaking {
                     viewModel.interruptSpeaking()
-                } else if viewModel.isConnected {
+                } else if viewModel.isConnected || viewModel.isListening {
                     viewModel.toggleListening()
                 } else {
                     Task { await viewModel.connect() }

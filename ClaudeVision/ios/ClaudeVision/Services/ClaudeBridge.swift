@@ -21,14 +21,22 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     var onThinking: ((String) -> Void)?
     var onFrameRequest: ((FrameRequest) -> Void)?  // look (ticket #6)
     var onDisconnect: (() -> Void)?
+    /// The channel dropped by itself (not `disconnect()`): a question still
+    /// waiting may never be answered. Not `retrying`: that was the last try, and
+    /// nothing more happens until the next `connectWebSocket()`.
+    var onConnectionLost: ((_ retrying: Bool) -> Void)?
+    /// A question could not be sent.
+    var onSendFailed: (() -> Void)?
 
     private var webSocket: URLSessionWebSocketTask?
     private var urlSession: URLSession?
     private var config: ClaudeConfig
     private var conversationId: String?
     private var reconnectAttempts = 0
-    private let maxReconnectAttempts = 5
-    private var isManualDisconnect = false
+    /// Seconds before each try to connect again after a lost connection. The tests shorten them.
+    var retryWaits: [TimeInterval] = [2, 4, 6, 8, 10]
+    /// The next of those tries, for `disconnect()` or a new connection to cancel.
+    private var plannedRetry: DispatchWorkItem?
     private var pingTimer: Timer?
 
     init(config: ClaudeConfig) {
@@ -43,9 +51,12 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     // MARK: - Channel Mode (WebSocket)
 
     func connectWebSocket() {
-        isManualDisconnect = false
+        plannedRetry?.cancel()
         reconnectAttempts = 0
+        openWebSocket()
+    }
 
+    private func openWebSocket() {
         // One socket at a time: a reconnect (or a connect on returning to the
         // foreground) replaces the old one, whose late callbacks are ignored, so
         // the server never holds two sockets that each get every reply (#51).
@@ -70,7 +81,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     }
 
     func disconnect() {
-        isManualDisconnect = true
+        plannedRetry?.cancel()
         pingTimer?.invalidate()
         pingTimer = nil
         webSocket?.cancel(with: .goingAway, reason: nil)
@@ -97,10 +108,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
                 self.receiveMessage(on: task) // Keep listening
             case .failure(let error):
                 print("[Bridge] WebSocket receive error: \(error)")
-                DispatchQueue.main.async {
-                    self.isConnected = false
-                    self.attemptReconnect()
-                }
+                DispatchQueue.main.async { self.connectionLost(task) }
             }
         }
     }
@@ -165,12 +173,17 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
             payload["image"] = imageData.base64EncodedString()
         }
 
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
-              let jsonString = String(data: jsonData, encoding: .utf8) else { return }
+        guard let webSocket,
+              let jsonData = try? JSONSerialization.data(withJSONObject: payload),
+              let jsonString = String(data: jsonData, encoding: .utf8) else {
+            onSendFailed?()
+            return
+        }
 
-        webSocket?.send(.string(jsonString)) { error in
+        webSocket.send(.string(jsonString)) { [weak self] error in
             if let error {
                 print("[Bridge] WebSocket send error: \(error)")
+                DispatchQueue.main.async { self?.onSendFailed?() }
             }
         }
 
@@ -231,14 +244,23 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     // MARK: - Gateway Mode (REST fallback)
 
+    /// A request to the gateway, with its key when one is set in Settings.
+    private func gatewayRequest(_ url: URL, timeout: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        if !config.gatewayKey.isEmpty {
+            request.setValue("Bearer \(config.gatewayKey)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
     func chatREST(text: String, images: [Data] = []) async throws -> ChatResponse {
         let base64Images = images.map { $0.base64EncodedString() }
         let request = ChatRequest(text: text, images: base64Images, conversation_id: conversationId)
 
-        var urlRequest = URLRequest(url: config.chatURL)
+        var urlRequest = gatewayRequest(config.chatURL, timeout: 60)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.timeoutInterval = 60
         urlRequest.httpBody = try JSONEncoder().encode(request)
 
         let (data, response) = try await URLSession.shared.data(for: urlRequest)
@@ -254,8 +276,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     /// The gateway's Brains and the one answering now (#30).
     func fetchGatewayConfig() async throws -> GatewayConfig {
-        var request = URLRequest(url: config.configURL)
-        request.timeoutInterval = 5
+        let request = gatewayRequest(config.configURL, timeout: 5)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw ClaudeBridgeError.serverError(statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0, message: String(data: data, encoding: .utf8) ?? "")
@@ -265,10 +286,9 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     /// Makes the gateway answer with Brain `name` from the next message on (#30).
     func useBrain(_ name: String) async throws {
-        var request = URLRequest(url: config.configURL)
+        var request = gatewayRequest(config.configURL, timeout: 5)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 5
         request.httpBody = try JSONEncoder().encode(["brain": name])
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
@@ -284,17 +304,26 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     // MARK: - Reconnection
 
-    private func attemptReconnect() {
-        guard !isManualDisconnect, reconnectAttempts < maxReconnectAttempts else {
+    /// A channel that says goodbye is reported twice, by the failed receive and
+    /// by the close: it is one loss, and starts one try.
+    private func connectionLost(_ lost: URLSessionWebSocketTask) {
+        guard lost === webSocket else { return }
+        webSocket = nil
+        lost.cancel(with: .goingAway, reason: nil)
+        isConnected = false
+
+        guard reconnectAttempts < retryWaits.count else {
             print("[Bridge] Giving up reconnection after \(reconnectAttempts) attempts")
+            onConnectionLost?(false)
             return
         }
+        let delay = retryWaits[reconnectAttempts]
         reconnectAttempts += 1
-        let delay = min(Double(reconnectAttempts) * 2.0, 10.0)
         print("[Bridge] Reconnecting in \(delay)s (attempt \(reconnectAttempts))")
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            self?.connectWebSocket()
-        }
+        let retry = DispatchWorkItem { [weak self] in self?.openWebSocket() }
+        plannedRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: retry)
+        onConnectionLost?(true)
     }
 
     private func startPingTimer() {
@@ -316,11 +345,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
         print("[Bridge] WebSocket closed: \(closeCode)")
-        DispatchQueue.main.async { [weak self] in
-            guard let self, webSocketTask === self.webSocket else { return }
-            self.isConnected = false
-            self.attemptReconnect()
-        }
+        DispatchQueue.main.async { [weak self] in self?.connectionLost(webSocketTask) }
     }
 
     func resetConversation() {
@@ -336,6 +361,8 @@ enum ClaudeBridgeError: LocalizedError {
         switch self {
         case .invalidResponse:
             return "Invalid response from server"
+        case .serverError(401, _):
+            return "The computer refused the app: check the gateway key in Settings."
         case .serverError(let code, let message):
             return "Server error (\(code)): \(message)"
         }

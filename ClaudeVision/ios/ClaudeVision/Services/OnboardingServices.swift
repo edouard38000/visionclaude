@@ -7,8 +7,10 @@ import UIKit
 // Models/Onboarding.swift.
 
 final class HTTPOnboardingComputer: OnboardingComputer {
-    /// The Settings address and token; the onboarding screen updates it as they're typed.
+    /// The Settings address, token and key; the onboarding screen updates it as they're typed.
     var config: ClaudeConfig
+    /// `find()` found the gateway: it wants its own key, not the channel's token.
+    private var isGateway = false
 
     init(config: ClaudeConfig) {
         self.config = config
@@ -22,8 +24,9 @@ final class HTTPOnboardingComputer: OnboardingComputer {
         var req = URLRequest(url: comps.url!)
         req.httpMethod = method
         req.timeoutInterval = timeout
-        if !config.channelToken.isEmpty {
-            req.setValue("Bearer \(config.channelToken)", forHTTPHeaderField: "Authorization")
+        let secret = isGateway ? config.gatewayKey : config.channelToken
+        if !secret.isEmpty {
+            req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
         }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -40,7 +43,9 @@ final class HTTPOnboardingComputer: OnboardingComputer {
             struct Refusal: Decodable { let error: String?; let step: String? }
             let refusal = try? JSONDecoder().decode(Refusal.self, from: data)
             if status == 401 {
-                throw OnboardingProblem(step: .findComputer, message: "The computer refused the app: set the channel token in Settings.")
+                throw OnboardingProblem(step: .findComputer, message: isGateway
+                    ? "The computer refused the app: check the gateway key."
+                    : "The computer refused the app: set the channel token in Settings.")
             }
             if status == 404 {
                 throw OnboardingProblem(step: .findComputer, message: "The computer's server is too old for onboarding: update VisionClaude on it.")
@@ -56,7 +61,8 @@ final class HTTPOnboardingComputer: OnboardingComputer {
     func find() async throws -> ComputerServer {
         let data = try await send(request("/health", timeout: 5), step: .findComputer)
         let health = try JSONDecoder().decode(HealthResponse.self, from: data)
-        return health.mode == "channel" ? .channel : .gateway
+        isGateway = health.mode != "channel"
+        return isGateway ? .gateway : .channel
     }
 
     func specs() async throws -> SpecReport {

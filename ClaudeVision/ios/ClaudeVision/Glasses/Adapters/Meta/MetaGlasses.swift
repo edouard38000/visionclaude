@@ -26,6 +26,8 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
     )
 
     @Published var latestImage: UIImage?
+    /// When `latestImage` came.
+    private var latestImageAt: ContinuousClock.Instant?
     @Published private(set) var isRunning: Bool = false
     @Published private(set) var connectionStatus: GlassesStatus = .disconnected
     @Published var frameCount: Int = 0
@@ -36,11 +38,14 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
     var latestPreviewImage: UIImage? { latestImage }
     var previewImagePublisher: AnyPublisher<UIImage?, Never> { $latestImage.eraseToAnyPublisher() }
 
-    /// The newest stream frame, full size. A paused stream gives none: its
-    /// last frame is no longer what the wearer sees.
+    /// The newest stream frame, full size. A paused stream gives none, nor does
+    /// one whose frames stopped coming or can't be decoded: its last frame is no
+    /// longer what the wearer sees.
     func look() async throws -> UIImage {
         guard connectionStatus.isConnected else { throw GlassesError.notConnected }
-        guard let latestImage else { throw GlassesError.noFrame }
+        guard let latestImage, let latestImageAt, ContinuousClock.now - latestImageAt < .seconds(2) else {
+            throw GlassesError.noFrame
+        }
         return latestImage
     }
 
@@ -413,6 +418,7 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
             Task { @MainActor [weak self] in
                 guard let self, self.isRunning else { return }
                 self.latestImage = image
+                self.latestImageAt = .now
                 self.frameCount += 1
             }
         }.store(in: streamTokens)
