@@ -443,7 +443,7 @@ class SessionViewModel: ObservableObject {
     func disconnect() {
         wantsSession = false
         AudioSessionManager.shared.stopKeepAlive()
-        speechManager.stopListening()
+        speechManager.releaseMic()
         speechManager.stopSpeaking()
         for glasses in allGlasses { glasses.stop() }
         bridge.disconnect()
@@ -554,7 +554,8 @@ class SessionViewModel: ObservableObject {
 
     func toggleListening() {
         if speechManager.isListening {
-            speechManager.stopListening()
+            // Muted by hand: the mic goes off, it doesn't just stop listening.
+            speechManager.releaseMic()
             state = .idle
         } else {
             startListening()
@@ -665,6 +666,7 @@ class SessionViewModel: ObservableObject {
             state = .idle
             voiceprintStatus = .recording
         } catch {
+            releaseMicWithoutSession()
             voiceprintStatus = .failed("Mic: \(error.localizedDescription)")
         }
     }
@@ -672,6 +674,7 @@ class SessionViewModel: ObservableObject {
     /// Ends the reading, makes the Voiceprint and stores it on the phone.
     func finishVoiceprintRecording() async {
         let audio = speechManager.stopVoiceprintRecording()
+        releaseMicWithoutSession()
         guard audio.duration >= VoiceprintStatus.minimumSeconds else {
             voiceprintStatus = .failed("Too short — read for about 30 seconds")
             return
@@ -695,12 +698,20 @@ class SessionViewModel: ObservableObject {
     func cancelVoiceprintRecording() {
         guard voiceprintStatus != .processing else { return }
         _ = speechManager.stopVoiceprintRecording()
+        releaseMicWithoutSession()
         voiceprintStatus = .idle
         resumeListeningAfterVoiceprint()
     }
 
     private func resumeListeningAfterVoiceprint() {
         if isConnected && !speechManager.isListening { startListening() }
+    }
+
+    /// The mic stays on between turns only for a session: a reading made
+    /// without one ends with the mic off. If it is listening, there is a
+    /// session, and only its connection dropped.
+    private func releaseMicWithoutSession() {
+        if !isConnected && !speechManager.isListening { speechManager.releaseMic() }
     }
 
     // MARK: - Look (ticket #6)

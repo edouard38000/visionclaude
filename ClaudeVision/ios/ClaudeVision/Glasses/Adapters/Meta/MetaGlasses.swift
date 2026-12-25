@@ -108,7 +108,7 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
 
     init(
         wearables: @escaping () -> any WearablesInterface = { Wearables.shared },
-        streamConfiguration: StreamConfiguration = StreamConfiguration(videoCodec: .raw, resolution: .high, frameRate: 15),
+        streamConfiguration: StreamConfiguration = StreamConfiguration(videoCodec: .hvc1, resolution: .high, frameRate: 15),
         retryDelay: Duration = .seconds(3),
         photoTimeout: Duration = .seconds(4)
     ) {
@@ -405,8 +405,11 @@ final class MetaGlasses: NSObject, ObservableObject, Glasses {
             Task { @MainActor [weak self] in self?.handle(streamState: state) }
         }.store(in: streamTokens)
 
+        let decoder = HEVCFrameDecoder()
         stream.videoFramePublisher.listen { [weak self] (frame: VideoFrame) in
-            guard let image = frame.makeUIImage() else { return }
+            // .hvc1 frames keep coming with the app in the background or the
+            // phone locked (.raw ones stop), but arrive compressed.
+            guard let image = decoder.image(from: frame.sampleBuffer) else { return }
             Task { @MainActor [weak self] in
                 guard let self, self.isRunning else { return }
                 self.latestImage = image

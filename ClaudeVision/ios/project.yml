@@ -115,6 +115,14 @@ targets:
       # Reply voice and background (#51): the audio session and the stream's fallback.
       - path: ClaudeVision/Services/AudioSessionPolicy.swift
       - path: ClaudeVision/Services/StreamedReply.swift
+      # A whole session (#65), with a fake mic. SessionTestSupport.swift stands in
+      # for the services that need the app's packages or a real phone.
+      - path: ClaudeVision/ViewModels/SessionViewModel.swift
+      - path: ClaudeVision/Services/SpeechManager.swift
+      - path: ClaudeVision/Services/ClaudeBridge.swift
+      - path: ClaudeVision/Services/OnboardingServices.swift
+      - path: ClaudeVision/Models/ModeManager.swift
+      - path: ClaudeVision/Models/ChatModels.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -164,6 +172,7 @@ targets:
       - path: ClaudeVision/Glasses/ReplyVoice.swift
       - path: ClaudeVision/Services/FramePrep.swift
       - path: ClaudeVision/Glasses/Adapters/Meta/MetaGlasses.swift
+      - path: ClaudeVision/Glasses/Adapters/Meta/HEVCFrameDecoder.swift
     dependencies:
       - target: MetaTestHost
     settings:
