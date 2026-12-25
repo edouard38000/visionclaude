@@ -50,6 +50,16 @@ enum SpeechRecognitionPlan: Equatable {
     var requiresOnDeviceRecognition: Bool { self == .onDevice }
 }
 
+/// The language the app hears and speaks.
+struct SpeechLanguage: Equatable {
+    let recognizer: String
+    let voice: String
+
+    static let english = SpeechLanguage(recognizer: "en-US", voice: "en-US")
+
+    static func choose(phone: String, recognizers: [String], voices: [String]) -> SpeechLanguage { english }
+}
+
 /// Apple Speech: on-device when the phone supports it, and always with no
 /// internet (`isOnline`, read when each recognition starts).
 struct AppleSpeechRecognizer: SpeechRecognizer {

@@ -13,6 +13,9 @@ struct ClaudeConfig: Codable {
     var elevenLabsAPIKey: String = ""
     var elevenLabsVoiceId: String = "21m00Tcm4TlvDq8ikWAM" // Rachel (default)
     var channelToken: String = ""
+    /// Opens a gateway that is locked with a key (GATEWAY_API_KEY on the computer).
+    /// Optional so older configs still decode; nil is no key.
+    var savedGatewayKey: String?
     /// The Brain picked in Settings (#30). Optional so older configs still decode;
     /// nil is Claude Code over the channel, the default.
     var chosenBrain: BrainChoice?
@@ -22,6 +25,11 @@ struct ClaudeConfig: Codable {
     var brain: BrainChoice {
         get { chosenBrain ?? .claudeCode }
         set { chosenBrain = newValue }
+    }
+
+    var gatewayKey: String {
+        get { savedGatewayKey ?? "" }
+        set { savedGatewayKey = newValue }
     }
 
     /// Where the computer side is, read from the Settings address field (#9).
