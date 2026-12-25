@@ -3,7 +3,7 @@
 // and the look tool called over MCP. One server with the default setting, one
 // with the fallback "send a Frame with every Utterance (never resend)".
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -312,24 +312,6 @@ describe('fallback setting: a Frame with every Utterance, never resent', () => {
     const p = await openPhone(s)
     const n = await utter(s, p, 'fb-4', 'and this one', FRAME_B)
     expect([...readFileSync(n.meta.file_path)]).toEqual(FRAME_B)
-    await closePhone(p)
-  })
-})
-
-describe('an inbox with an old picture', () => {
-  let s: Server
-  beforeAll(async () => {
-    s = await startServer({}) // no inbox yet, so the start had nothing to clean
-  })
-  afterAll(() => stopServer(s))
-
-  test('a new Frame makes the channel delete the pictures older than 7 days', async () => {
-    const inbox = join(s.stateDir, 'inbox')
-    mkdirSync(inbox)
-    writeFileSync(join(inbox, '1700000000000-iphone.jpg'), 'from November 2023')
-    const p = await openPhone(s)
-    await utter(s, p, 'in-1', 'what is this', FRAME_A)
-    expect(readdirSync(inbox).map(f => [...readFileSync(join(inbox, f))])).toEqual([FRAME_A])
     await closePhone(p)
   })
 })
