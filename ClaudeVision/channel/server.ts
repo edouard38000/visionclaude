@@ -15,15 +15,16 @@
  *
  * Modules: config (paths, .env), auth (channel token), channel (MCP server,
  * delivery to Claude), tools/ (reply, edit_message), voice (Reply voice),
- * phones (connected phones, wire messages), routes/ (HTTP + WebSocket),
- * platform (macOS-only calls), local (who counts as this computer), activity,
- * log. This file only starts them.
+ * phones (connected phones, wire messages), inbox (deletes old pictures),
+ * routes/ (HTTP + WebSocket), platform (macOS-only calls), local (who counts as
+ * this computer), activity, log. This file only starts them.
  */
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CHANNEL_TOKEN } from './auth'
 import { mcp } from './channel'
-import { PORT } from './config'
+import { INBOX_DIR, PORT } from './config'
+import { deleteOldPictures } from './inbox'
 import { log } from './log'
 import { openInBrowser } from './platform'
 import { handleRequest, socketHandler } from './routes'
@@ -31,6 +32,8 @@ import { voiceEnabled } from './voice'
 
 // Connect MCP over stdio
 await mcp.connect(new StdioServerTransport())
+
+deleteOldPictures(INBOX_DIR)
 
 Bun.serve({
   port: PORT,

@@ -9,6 +9,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const TOKEN = 'test-token-0123456789abcdef'
+/** Pictures an earlier run left in the inbox: two from November 2023, one from today. */
+const OLD_PICTURE = 'frame-1700000000000-rayban.png'
+const RECENT_PICTURE = `frame-${Date.now()}-rayban.png`
+/** Named by a version that did not delete pictures yet. */
+const PICTURE_FROM_BEFORE = '1700000000000-rayban.png'
 let stateDir: string
 let port: number
 let client: Client
@@ -33,6 +38,10 @@ async function waitForHealth(url: string, ms = 10_000): Promise<void> {
 
 beforeAll(async () => {
   stateDir = mkdtempSync(join(tmpdir(), 'visionclaude-test-'))
+  mkdirSync(join(stateDir, 'inbox'))
+  for (const name of [OLD_PICTURE, RECENT_PICTURE, PICTURE_FROM_BEFORE]) {
+    writeFileSync(join(stateDir, 'inbox', name), 'picture')
+  }
   port = freePort()
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
@@ -211,6 +220,12 @@ test('a reply reaches every connected phone and is logged as activity', async ()
 })
 
 // ── /upload ─────────────────────────────────────────────────────────────────
+
+test('at its start the channel deletes the pictures older than 7 days, and none from before this version', () => {
+  expect(inboxFiles()).toContain(PICTURE_FROM_BEFORE)
+  expect(inboxFiles()).toContain(RECENT_PICTURE)
+  expect(inboxFiles()).not.toContain(OLD_PICTURE)
+})
 
 test('upload refuses without the token', async () => {
   const form = new FormData()
