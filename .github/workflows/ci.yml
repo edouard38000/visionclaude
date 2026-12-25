@@ -1,15 +1,14 @@
 # CI for every pull request and for main (ticket #3, spec #2).
 #
-# channel: the channel server's outside-interface tests (bun test), on the
-#   victus self-hosted runner.
+# channel: the channel server's outside-interface tests (bun test).
 # gateway: the gateway's outside-interface tests (bun test, stub Anthropic
-#   API, no paid call), on victus too.
+#   API, no paid call).
 # ios: XcodeGen project, app build and XCTest on a simulator, on the Mac
-#   self-hosted runner labelled `visionclaude`. Until that runner is
-#   registered this job stays queued.
+#   self-hosted runner labelled `visionclaude`.
 #
-# Both jobs run on Edouard's own machines, so pull requests from forks are
-# skipped: only branches of this repo run here.
+# channel and gateway run on GitHub's machines, which cost nothing for a public
+# repository. The Mac is Edouard's own, so ios skips pull requests from forks:
+# only branches of this repo run there.
 name: CI
 
 on:
@@ -27,8 +26,7 @@ concurrency:
 
 jobs:
   channel:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, victus]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
@@ -39,13 +37,10 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Test
-        # Every test run gets ~20 min; the runner kills the step's whole process tree.
-        timeout-minutes: 20
         run: bun test
 
   gateway:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, victus]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
@@ -69,14 +64,41 @@ jobs:
         working-directory: ClaudeVision/ios
     steps:
       - uses: actions/checkout@v4
+      - name: Passed before?
+        # These tests read only this folder. When it, this workflow and Xcode are
+        # as they were in a run that passed in the last week, on any branch, there
+        # is nothing to test. "Re-run all jobs" tests it anyway.
+        run: |
+          kept=$(dirname "$GITHUB_WORKSPACE")/kept # checkout empties the workspace
+          mkdir -p "$kept/passed"
+          find "$kept/passed" -type f -mtime +6 -delete
+          key=$({ git rev-parse HEAD:./ HEAD:../../.github/workflows/ci.yml; xcodebuild -version; sw_vers; } | shasum | cut -d ' ' -f 1)
+          echo "KEPT=$kept" >> "$GITHUB_ENV"
+          echo "PASSED=$kept/passed/$key" >> "$GITHUB_ENV"
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ] && [ -f "$kept/passed/$key" ]; then
+            echo "Passed before, in $(cat "$kept/passed/$key")" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
       - name: Generate the Xcode project
+        if: env.SKIP == ''
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
       - name: Build and test on a simulator
+        if: env.SKIP == ''
         # Every test run gets ~20 min; the runner kills the step's whole process tree.
         timeout-minutes: 20
         run: |
+          # The packages and the build stay on the Mac for the next run, unless
+          # this one fails or is stopped. `since` tells when, and with which Xcode,
+          # they were first made: once a week they start empty again.
+          xcode=$(xcodebuild -version)
+          if [ "$(cat "$KEPT/since" 2>/dev/null)" = "$xcode" ] && [ -n "$(find "$KEPT/since" -mtime -7)" ]; then
+            mv "$KEPT/since" "$KEPT/running"
+          else
+            rm -rf "$KEPT/DerivedData"
+            echo "$xcode" > "$KEPT/running"
+          fi
           # Newest iOS runtime's first iPhone simulator.
           udid=$(xcrun simctl list devices available -j | python3 -c '
           import json, re, sys
@@ -90,5 +112,8 @@ jobs:
             -project ClaudeVision.xcodeproj \
             -scheme ClaudeVision \
             -destination "id=$udid" \
-            -derivedDataPath build/DerivedData \
+            -derivedDataPath "$KEPT/DerivedData" \
             CODE_SIGNING_ALLOWED=NO
+          mv "$KEPT/running" "$KEPT/since"
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$PASSED"
+          du -sh "$KEPT" || true # the Mac's disk is small
