@@ -354,11 +354,12 @@ class SpeechManager: NSObject, ObservableObject, PhoneVoice {
         }
         print("[Speech] Phone's own voice speaking")
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        let language = SpeechLanguage.phone.voice
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
 
         if let premiumVoice = AVSpeechSynthesisVoice.speechVoices().first(where: {
-            $0.language == "en-US" && $0.quality == .enhanced
+            $0.language == language && $0.quality == .enhanced
         }) {
             utterance.voice = premiumVoice
         }

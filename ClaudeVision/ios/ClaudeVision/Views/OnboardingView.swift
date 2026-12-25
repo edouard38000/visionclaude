@@ -45,7 +45,7 @@ struct OnboardingView: View {
         dismiss()
     }
 
-    /// Runs a step with the address and token as they are in the fields now.
+    /// Runs a step with the address, token and key as they are in the fields now.
     private func run(_ step: @escaping () async -> Void) {
         computer.config = session.config
         Task { await step() }
@@ -169,6 +169,7 @@ struct OnboardingView: View {
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
             SecureField("Channel token (Claude Code only)", text: $session.config.channelToken)
+            SecureField("Gateway key (only if the gateway has one)", text: $session.config.gatewayKey)
         } header: {
             Text("Your computer")
         }

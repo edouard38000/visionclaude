@@ -34,23 +34,25 @@ final class HEVCFrameDecoder: @unchecked Sendable {
         guard let session else { return nil }
 
         var decoded: CVImageBuffer?
+        var failure: OSStatus = noErr
         let status = VTDecompressionSessionDecodeFrame(
             session,
             sampleBuffer: sampleBuffer,
             flags: [],
             infoFlagsOut: nil
         ) { status, _, imageBuffer, _, _ in
-            if status == noErr { decoded = imageBuffer }
+            failure = status
+            decoded = imageBuffer
         }
-        if status == kVTInvalidSessionErr {
-            // iOS can tear the hardware decoder down in the background: rebuild
-            // it; the next key frame brings the picture back.
+        VTDecompressionSessionWaitForAsynchronousFrames(session)
+        guard status == noErr, failure == noErr else {
+            // iOS can tear the hardware decoder down in the background, and a
+            // damaged frame spoils the ones built on it: rebuild the decoder;
+            // the next key frame brings the picture back.
             resetLocked()
             return nil
         }
-        VTDecompressionSessionWaitForAsynchronousFrames(session)
-        guard status == noErr, let decoded else { return nil }
-        return makeImage(decoded)
+        return decoded.flatMap(makeImage)
     }
 
     func reset() {
