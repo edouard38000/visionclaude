@@ -50,20 +50,37 @@ enum SpeechRecognitionPlan: Equatable {
     var requiresOnDeviceRecognition: Bool { self == .onDevice }
 }
 
-/// The language the app hears and speaks.
+/// The language the app hears and speaks: the phone's, or English when Apple
+/// can't both hear and speak it. The two can differ in region: Belgian French
+/// is heard as such, and spoken by a voice from France.
 struct SpeechLanguage: Equatable {
     let recognizer: String
     let voice: String
 
     static let english = SpeechLanguage(recognizer: "en-US", voice: "en-US")
 
-    static func choose(phone: String, recognizers: [String], voices: [String]) -> SpeechLanguage { english }
+    /// From the phone's own list of languages: `Locale.current` says English
+    /// here, the only language of the app's texts.
+    static let phone = choose(
+        phone: Locale.preferredLanguages.first ?? "en-US",
+        recognizers: SFSpeechRecognizer.supportedLocales().map(\.identifier),
+        voices: AVSpeechSynthesisVoice.speechVoices().map(\.language)
+    )
+
+    static func choose(phone: String, recognizers: [String], voices: [String]) -> SpeechLanguage {
+        func closest(in available: [String]) -> String {
+            Bundle.preferredLocalizations(from: available, forPreferences: [phone, "en-US"]).first ?? "en-US"
+        }
+        let choice = SpeechLanguage(recognizer: closest(in: recognizers), voice: closest(in: voices))
+        // One of them fell back to English, the other didn't: English for both.
+        return choice.recognizer.hasPrefix("en") == choice.voice.hasPrefix("en") ? choice : english
+    }
 }
 
-/// Apple Speech: on-device when the phone supports it, and always with no
-/// internet (`isOnline`, read when each recognition starts).
+/// Apple Speech, in the phone's language: on-device when the phone supports it,
+/// and always with no internet (`isOnline`, read when each recognition starts).
 struct AppleSpeechRecognizer: SpeechRecognizer {
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: SpeechLanguage.phone.recognizer))
     private let isOnline: @Sendable () -> Bool
 
     init(isOnline: @escaping @Sendable () -> Bool = { true }) {

@@ -173,7 +173,7 @@ The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin13
 - 85% JPEG quality for accurate text/brand/object identification
 
 ### Voice
-- **STT**: Apple Speech Recognition (on-device, privacy-first)
+- **STT**: Apple Speech Recognition in the phone's language (English if Apple can't both hear and speak it), on-device when iOS has that language's model
 - **TTS**: ElevenLabs Eleven v4 Turbo (then Flash v2.5), streamed so the Reply voice starts while the rest is still arriving, or Apple TTS fallback
 - Tap-to-interrupt: stop Claude mid-sentence
 - Bluetooth mic routing for hands-free glasses operation

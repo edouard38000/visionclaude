@@ -173,7 +173,7 @@ The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin13
 - 85% JPEG quality for accurate text/brand/object identification
 
 ### Voice
-- **STT**: Apple Speech Recognition (on-device, privacy-first)
+- **STT**: Apple Speech Recognition in the phone's language (English if Apple can't both hear and speak it), on-device when iOS has that language's model
 - **TTS**: ElevenLabs Eleven v4 Turbo (then Flash v2.5), streamed so the Reply voice starts while the rest is still arriving, or Apple TTS fallback
 - Tap-to-interrupt: stop Claude mid-sentence
 - Bluetooth mic routing for hands-free glasses operation
@@ -297,7 +297,7 @@ The setup script installs the CLI (npm, or Homebrew on a Mac without npm) and op
 
 `GET /config` lists them (`brains`: name, vision, tools, and `local` when it runs on the computer) and names the one answering (`brain`). `POST /config {"brain": "ollama"}` switches it, with that Brain's own model.
 
-In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. Phone-only means the iPhone answers by itself, with no computer: simple questions about the Frame, in 1 to 3 spoken sentences. It runs Apple's on-device model when Apple Intelligence is on and ready, and otherwise Qwen2-VL 2B (4-bit) with MLX, a 1.26 GB download you start once, while online, in Settings → Phone-only Brain (it shows the size and asks first; a question never starts the download). It needs iOS 27 or later; on older iOS, or before the download, the app says no Brain can be reached. Phone-only can also be picked as the Brain in Settings. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
+In the app, Settings → Brain picks one: Claude Code (the channel, the default) or a Brain the gateway offers. Below it is the fallback order (by default: the picked Brain, then each model running on the computer, then phone-only). When the picked Brain can't be reached, the next one answers and the conversation says so; the main screen's top bar always shows the Brain answering and a green (online) or orange (offline) dot. If the gateway is locked with a key (`GATEWAY_API_KEY`), type that key in Settings → Gateway Key. Phone-only means the iPhone answers by itself, with no computer: simple questions about the Frame, in 1 to 3 spoken sentences. It runs Apple's on-device model when Apple Intelligence is on and ready, and otherwise Qwen2-VL 2B (4-bit) with MLX, a 1.26 GB download you start once, while online, in Settings → Phone-only Brain (it shows the size and asks first; a question never starts the download). It needs iOS 27 or later; on older iOS, or before the download, the app says no Brain can be reached. Phone-only can also be picked as the Brain in Settings. Claude Code and the gateway share one address, so the app falls back between gateway Brains only.
 
 #### Local model on the computer (Ollama)
 
@@ -388,7 +388,7 @@ When the internet comes back, both switch back on their own.
 Do these once, with internet:
 
 1. **Pull the local model.** Run the Ollama step on the computer (`./setup.sh --ollama-only` on a Mac, `.\setup.ps1 -OllamaOnly` on Windows; see [Local model on the computer](#local-model-on-the-computer-ollama)). It downloads the model and adds `ollama` to `BRAIN_CHOICES`.
-2. **Turn on on-device speech on the iPhone.** Settings → General → Keyboard → **Enable Dictation** on, with English (US) among your keyboards. iOS then downloads the speech model for that language. On-device recognition needs an iPhone XS or newer; without it the app can't hear you offline and says *Speech recognition unavailable*.
+2. **Turn on on-device speech on the iPhone.** Settings → General → Keyboard → **Enable Dictation** on, with the language the app listens in among your keyboards: the iPhone's own, region included (such as French (Belgium)), or English (US) if Apple can't both hear and speak that one. iOS then downloads the speech model for that language. On-device recognition needs an iPhone XS or newer; without it the app can't hear you offline and says *Speech recognition unavailable*.
 3. **Install the app and pair the glasses.** Pair while online: whether Meta glasses need Meta's servers to connect is not checked yet (at first pairing, for example), so pair them with internet once.
 4. **Check the Brain.** Start the gateway (below) and pick **ollama** in the app's Settings → Brain, or keep your usual Brain and leave Ollama in the fallback order: when the usual Brain can't be reached, Ollama answers.
 

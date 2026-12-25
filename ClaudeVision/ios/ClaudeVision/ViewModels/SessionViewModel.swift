@@ -96,6 +96,12 @@ class SessionViewModel: ObservableObject {
     /// An Utterance is being checked against the Voiceprint: hold the mic until it's decided.
     private var isCheckingOwner = false
 
+    /// The phone's own model is answering. It takes one question at a time and
+    /// always ends by itself, so there is nothing to give up on.
+    private var phoneIsAnswering = false
+    /// The app was listening when a phone call (or Siri, or an alarm) took the audio.
+    private var listenAfterInterruption = false
+
     // QR/Barcode toast
     @Published var codeToastMessage: String?
     @Published var codeToastDetectedCode: DetectedCode?
@@ -202,6 +208,23 @@ class SessionViewModel: ObservableObject {
                 self?.state = .disconnected
             }
         }
+
+        bridge.onConnectionLost = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.stopWaitingForAnswer()
+            }
+        }
+
+        bridge.onSendFailed = { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.stopWaitingForAnswer()
+                self.transcript.append(TranscriptMessage(
+                    role: .assistant,
+                    text: "Your question didn't reach the computer. Check the connection, then ask again."
+                ))
+            }
+        }
     }
 
     // MARK: - QR/Barcode Detection
@@ -219,9 +242,10 @@ class SessionViewModel: ObservableObject {
 
     private func handleDetectedCode(_ code: DetectedCode) {
         if modeManager.activeMode.id == "qr_scanner" {
-            // In QR Scanner mode: automatically send to Claude
+            // In QR Scanner mode: automatically send to Claude. The camera reports
+            // a code in view again every few seconds, so it waits its turn.
             let message = "I scanned a \(code.type) code: \(code.value). What is this?"
-            Task { await self.sendText(message) }
+            Task { await self.handleUserSpeech(message) }
         } else {
             // In other modes: show a toast notification
             codeToastDetectedCode = code
@@ -237,6 +261,8 @@ class SessionViewModel: ObservableObject {
     }
 
     func sendCodeToChat(_ code: DetectedCode) {
+        // The toast goes with the first tap: a double tap must not ask twice.
+        guard codeToastDetectedCode != nil else { return }
         codeToastMessage = nil
         codeToastDetectedCode = nil
         let message = "I scanned a \(code.type) code: \(code.value). What is this?"
@@ -255,6 +281,7 @@ class SessionViewModel: ObservableObject {
     // MARK: - Connection
 
     func connect() async {
+        stopWaitingForAnswer()
         errorMessage = nil
         wantsSession = true
         // Keeps the app running with the screen locked (issue #51); started
@@ -338,6 +365,8 @@ class SessionViewModel: ObservableObject {
         } catch {
             print("[Session] Gateway /config unreachable: \(error.localizedDescription)")
             offeredBrains = []
+            // The gateway is there, it wants its key: say so.
+            if case ClaudeBridgeError.serverError(401, _) = error { errorMessage = error.localizedDescription }
         }
         // The chosen Brain is tried first even when /config could not list it.
         if case .gateway(let name) = config.brain, !offeredBrains.contains(where: { $0.name == name }) {
@@ -447,6 +476,7 @@ class SessionViewModel: ObservableObject {
         speechManager.stopSpeaking()
         for glasses in allGlasses { glasses.stop() }
         bridge.disconnect()
+        stopWaitingForAnswer()
         state = .disconnected
     }
 
@@ -553,9 +583,12 @@ class SessionViewModel: ObservableObject {
     // MARK: - Voice
 
     func toggleListening() {
+        stopWaitingForAnswer()
         if speechManager.isListening {
-            // Muted by hand: the mic goes off, it doesn't just stop listening.
+            // Muted by hand: the mic goes off, it doesn't just stop listening,
+            // and the end of a phone call doesn't bring it back.
             speechManager.releaseMic()
+            listenAfterInterruption = false
             state = .idle
         } else {
             startListening()
@@ -592,9 +625,19 @@ class SessionViewModel: ObservableObject {
 
         NotificationCenter.default.publisher(for: .audioInterruptionBegan)
             .sink { [weak self] _ in
-                self?.speechManager.stopListening()
-                self?.speechManager.stopSpeaking()
-                self?.state = .idle
+                guard let self else { return }
+                self.listenAfterInterruption = self.speechManager.isListening
+                self.speechManager.stopListening()
+                self.speechManager.stopSpeaking()
+                self.state = .idle
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: .audioInterruptionEnded)
+            .sink { [weak self] _ in
+                guard let self, self.listenAfterInterruption else { return }
+                self.listenAfterInterruption = false
+                self.resumeListening()
             }
             .store(in: &cancellables)
     }
@@ -689,7 +732,7 @@ class SessionViewModel: ObservableObject {
             try VoiceprintStore.save(made)
             voiceprint = made
             voiceprintStatus = .idle
-            resumeListeningAfterVoiceprint()
+            resumeListening()
         } catch {
             voiceprintStatus = .failed(error.localizedDescription)
         }
@@ -700,10 +743,11 @@ class SessionViewModel: ObservableObject {
         _ = speechManager.stopVoiceprintRecording()
         releaseMicWithoutSession()
         voiceprintStatus = .idle
-        resumeListeningAfterVoiceprint()
+        resumeListening()
     }
 
-    private func resumeListeningAfterVoiceprint() {
+    /// Listens again after something else had the mic, if there is a session.
+    private func resumeListening() {
         if isConnected && !speechManager.isListening { startListening() }
     }
 
@@ -742,7 +786,17 @@ class SessionViewModel: ObservableObject {
 
     func sendText(_ text: String) async {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        stopWaitingForAnswer()
         await handleUserSpeech(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Gives up on the question Claude is still answering, so the next one is
+    /// heard. If the answer still comes, it is shown and spoken as usual.
+    private func stopWaitingForAnswer() {
+        guard !phoneIsAnswering else { return }
+        isProcessing = false
+        guard state == .thinking else { return }
+        state = bridge.isConnected || activeBrain == .phone ? .idle : .disconnected
     }
 
     private func handleUserSpeech(_ text: String) async {
@@ -813,6 +867,8 @@ class SessionViewModel: ObservableObject {
 
     /// One answer from the phone's own model (#32), spoken by the phone.
     private func phoneReply(to text: String, image: Data?) async {
+        phoneIsAnswering = true
+        defer { phoneIsAnswering = false }
         if activeBrain != .phone {
             noteFallback(from: activeBrain, to: .phone)
             activeBrain = .phone
@@ -834,7 +890,10 @@ class SessionViewModel: ObservableObject {
         }
     }
 
+    /// Listens again when the reply is spoken, not before: an answer the app had
+    /// given up on can come while it listens, and would be heard as a question.
     private func observeSpeechCompletion() {
+        speechManager.stopListening()
         speechCompletionWatch = speechManager.$isSpeaking
             .dropFirst()
             .filter { !$0 }
@@ -904,6 +963,7 @@ class SessionViewModel: ObservableObject {
     }
 
     func resetConversation() async {
+        stopWaitingForAnswer()
         transcript.removeAll()
         bridge.resetConversation()
         phoneBrain.resetConversation()

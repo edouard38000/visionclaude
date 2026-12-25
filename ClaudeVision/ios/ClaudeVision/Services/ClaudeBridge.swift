@@ -21,6 +21,11 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     var onThinking: ((String) -> Void)?
     var onFrameRequest: ((FrameRequest) -> Void)?  // look (ticket #6)
     var onDisconnect: (() -> Void)?
+    /// The channel dropped by itself (not `disconnect()`): a question still
+    /// waiting may never be answered.
+    var onConnectionLost: (() -> Void)?
+    /// A question could not be sent.
+    var onSendFailed: (() -> Void)?
 
     private var webSocket: URLSessionWebSocketTask?
     private var urlSession: URLSession?
@@ -97,10 +102,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
                 self.receiveMessage(on: task) // Keep listening
             case .failure(let error):
                 print("[Bridge] WebSocket receive error: \(error)")
-                DispatchQueue.main.async {
-                    self.isConnected = false
-                    self.attemptReconnect()
-                }
+                DispatchQueue.main.async { self.connectionLost() }
             }
         }
     }
@@ -165,12 +167,17 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
             payload["image"] = imageData.base64EncodedString()
         }
 
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
-              let jsonString = String(data: jsonData, encoding: .utf8) else { return }
+        guard let webSocket,
+              let jsonData = try? JSONSerialization.data(withJSONObject: payload),
+              let jsonString = String(data: jsonData, encoding: .utf8) else {
+            onSendFailed?()
+            return
+        }
 
-        webSocket?.send(.string(jsonString)) { error in
+        webSocket.send(.string(jsonString)) { [weak self] error in
             if let error {
                 print("[Bridge] WebSocket send error: \(error)")
+                DispatchQueue.main.async { self?.onSendFailed?() }
             }
         }
 
@@ -231,14 +238,23 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     // MARK: - Gateway Mode (REST fallback)
 
+    /// A request to the gateway, with its key when one is set in Settings.
+    private func gatewayRequest(_ url: URL, timeout: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        if !config.gatewayKey.isEmpty {
+            request.setValue("Bearer \(config.gatewayKey)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
     func chatREST(text: String, images: [Data] = []) async throws -> ChatResponse {
         let base64Images = images.map { $0.base64EncodedString() }
         let request = ChatRequest(text: text, images: base64Images, conversation_id: conversationId)
 
-        var urlRequest = URLRequest(url: config.chatURL)
+        var urlRequest = gatewayRequest(config.chatURL, timeout: 60)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.timeoutInterval = 60
         urlRequest.httpBody = try JSONEncoder().encode(request)
 
         let (data, response) = try await URLSession.shared.data(for: urlRequest)
@@ -254,8 +270,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     /// The gateway's Brains and the one answering now (#30).
     func fetchGatewayConfig() async throws -> GatewayConfig {
-        var request = URLRequest(url: config.configURL)
-        request.timeoutInterval = 5
+        let request = gatewayRequest(config.configURL, timeout: 5)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw ClaudeBridgeError.serverError(statusCode: (response as? HTTPURLResponse)?.statusCode ?? 0, message: String(data: data, encoding: .utf8) ?? "")
@@ -265,10 +280,9 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
 
     /// Makes the gateway answer with Brain `name` from the next message on (#30).
     func useBrain(_ name: String) async throws {
-        var request = URLRequest(url: config.configURL)
+        var request = gatewayRequest(config.configURL, timeout: 5)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 5
         request.httpBody = try JSONEncoder().encode(["brain": name])
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
@@ -283,6 +297,12 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
     }
 
     // MARK: - Reconnection
+
+    private func connectionLost() {
+        isConnected = false
+        onConnectionLost?()
+        attemptReconnect()
+    }
 
     private func attemptReconnect() {
         guard !isManualDisconnect, reconnectAttempts < maxReconnectAttempts else {
@@ -318,8 +338,7 @@ class ClaudeBridge: NSObject, ObservableObject, URLSessionWebSocketDelegate {
         print("[Bridge] WebSocket closed: \(closeCode)")
         DispatchQueue.main.async { [weak self] in
             guard let self, webSocketTask === self.webSocket else { return }
-            self.isConnected = false
-            self.attemptReconnect()
+            self.connectionLost()
         }
     }
 
@@ -336,6 +355,8 @@ enum ClaudeBridgeError: LocalizedError {
         switch self {
         case .invalidResponse:
             return "Invalid response from server"
+        case .serverError(401, _):
+            return "The computer refused the app: check the gateway key in Settings."
         case .serverError(let code, let message):
             return "Server error (\(code)): \(message)"
         }

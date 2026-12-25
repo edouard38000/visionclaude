@@ -241,6 +241,16 @@ struct SettingsView: View {
                     .autocorrectionDisabled()
             }
 
+            HStack(spacing: 14) {
+                settingIcon("key.fill", color: .blue)
+                Text("Gateway Key")
+                Spacer()
+                SecureField("paste key", text: $config.gatewayKey)
+                    .multilineTextAlignment(.trailing)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+
             // Test Connection Button
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -277,7 +287,7 @@ struct SettingsView: View {
                 .textCase(nil)
                 .font(.subheadline.weight(.semibold))
         } footer: {
-            Text("Enter your computer's name or IP to connect on your Wi-Fi, or its https:// address (from tailscale serve) to connect from anywhere; an https:// address brings its own port. The channel token enables direct Claude Code integration.")
+            Text("Enter your computer's name or IP to connect on your Wi-Fi, or its https:// address (from tailscale serve) to connect from anywhere; an https:// address brings its own port. The channel token enables direct Claude Code integration. The gateway key is only needed if the gateway on your computer has one (GATEWAY_API_KEY).")
         }
     }
 

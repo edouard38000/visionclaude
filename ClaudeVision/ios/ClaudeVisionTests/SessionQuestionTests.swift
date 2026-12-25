@@ -164,6 +164,21 @@ final class SessionQuestionTests: XCTestCase {
         XCTAssertEqual(channel.questions.count, 2)
     }
 
+    /// In the other modes the app offers to ask about the code.
+    func testADoubleTapOnACodeAsksOnce() async throws {
+        glasses.see(code: "https://example.com")
+        await waitUntil("the app offers to ask about the code") { session.codeToastDetectedCode != nil }
+        let code = try XCTUnwrap(session.codeToastDetectedCode)
+
+        session.sendCodeToChat(code)
+        session.sendCodeToChat(code)
+        await waitUntil("Claude got the code") { channel.questions.count == 1 }
+
+        await session.sendText("And now?")
+        await waitUntil("Claude got the typed question") { channel.questions.last == "And now?" }
+        XCTAssertEqual(channel.questions.count, 2)
+    }
+
     /// The phone's own model refuses a second question while it answers one, and
     /// it always finishes, so there is nothing to give up on.
     func testThePhonesOwnModelGetsOneQuestionAtATime() async {
