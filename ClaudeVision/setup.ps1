@@ -234,7 +234,14 @@ function Set-ApiKey {
     if ($apiKey -like 'sk-ant-*') { Write-Ok 'API key format looks valid' }
     elseif ($apiKey -ne 'sk-ant-...') { Write-Warn "API key doesn't start with 'sk-ant-' - double-check it" }
 
-    Write-Utf8File $envFile "ANTHROPIC_API_KEY=$apiKey`nPORT=18790`n"
+    # Every other line of .env stays: a gateway that loses its GATEWAY_API_KEY answers
+    # anyone on the network. The key goes last, because the last line with a name counts.
+    $others = @()
+    if (Test-Path -LiteralPath $envFile) {
+        $others = @([IO.File]::ReadAllLines($envFile) | Where-Object { $_ -notlike 'ANTHROPIC_API_KEY=*' })
+    }
+    if (-not $others) { $others = @('PORT=18790') }
+    Write-Utf8File $envFile ((($others + "ANTHROPIC_API_KEY=$apiKey") -join "`n") + "`n")
     Write-Ok 'API key saved to server\.env'
 }
 
@@ -249,18 +256,10 @@ function Set-ElevenLabs {
     Write-Dim 'Get a key at: https://elevenlabs.io/app/settings/api-keys'
     Write-Host ''
 
-    if (Confirm-Step 'Add an ElevenLabs API key for premium voice?') {
-        $elevenKey = Read-Secret 'Enter your ElevenLabs API key:'
-        if ($elevenKey) {
-            Write-Ok 'ElevenLabs key received'
-            Write-Host '  Enter your key in the iOS app:' -ForegroundColor White
-            Write-Dim 'Settings -> Voice -> ElevenLabs Key -> paste key'
-            Write-Dim 'Then select your preferred voice from the picker.'
-        }
-    } else {
-        Write-Dim "Skipped - the app will use the phone's built-in voice"
-        Write-Dim 'You can add ElevenLabs later in the iOS app Settings -> Voice'
-    }
+    Write-Host '  Enter your key in the iOS app:' -ForegroundColor White
+    Write-Dim 'Settings -> Voice -> ElevenLabs Key -> paste key'
+    Write-Dim 'Then select your preferred voice from the picker.'
+    Write-Dim "Without a key, the app uses the phone's built-in voice."
 }
 
 # =======================================================================
@@ -533,7 +532,9 @@ function Show-Summary {
     Write-Dim "3. Copy the token from the dashboard; host for the phone: $address"
     Write-Host ''
     Write-Host '  GATEWAY MODE (Standalone alternative)' -ForegroundColor DarkYellow
-    Write-Dim "cd `"$ScriptDir\server`"; npm start    (or powershell -ExecutionPolicy Bypass -File .\start.ps1)"
+    Write-Dim "cd `"$ScriptDir\server`"; npm start"
+    $start = Join-Path $ScriptDir 'start.ps1'
+    if (Test-Path -LiteralPath $start) { Write-Dim "Or: powershell -ExecutionPolicy Bypass -File `"$start`"" } # Channel Mode doesn't write it
     Write-Dim "Health: http://${address}:18790/health"
     Write-Host ''
 

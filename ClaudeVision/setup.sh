@@ -278,8 +278,9 @@ configure_api_key() {
     # Check existing .env
     if [[ -f "$SCRIPT_DIR/server/.env" ]]; then
         local existing_key
-        existing_key=$(grep "^ANTHROPIC_API_KEY=" "$SCRIPT_DIR/server/.env" 2>/dev/null | cut -d= -f2-)
-        if [[ -n "$existing_key" && "$existing_key" != "sk-ant-..." ]]; then
+        existing_key=$(grep "^ANTHROPIC_API_KEY=" "$SCRIPT_DIR/server/.env" 2>/dev/null | cut -d= -f2- | tr -d "\"'")
+        # An older setup.sh saved the text of its question here instead of the key.
+        if [[ "$existing_key" == sk-ant-* && "$existing_key" != "sk-ant-..." ]]; then
             local masked="${existing_key:0:12}...${existing_key: -4}"
             print_ok "API key found in .env: ${DIM}${masked}${RESET}"
             if prompt_confirm "Keep this API key?"; then
@@ -317,11 +318,11 @@ configure_api_key() {
         print_warn "API key doesn't start with 'sk-ant-' — double-check it"
     fi
 
-    # Write .env
-    cat > "$SCRIPT_DIR/server/.env" << EOF
-ANTHROPIC_API_KEY=${api_key}
-PORT=18790
-EOF
+    # Every other line of .env stays: a gateway that loses its GATEWAY_API_KEY answers
+    # anyone on the network. The key goes last, because the last line with a name counts.
+    local others
+    others=$(grep -av "^ANTHROPIC_API_KEY=" "$SCRIPT_DIR/server/.env" 2>/dev/null || true)
+    printf '%s\nANTHROPIC_API_KEY=%s\n' "${others:-PORT=18790}" "$api_key" > "$SCRIPT_DIR/server/.env"
 
     print_ok "API key saved to server/.env"
 }
@@ -353,23 +354,10 @@ configure_elevenlabs() {
     echo -e "  ${DIM}Get a key at: ${CYAN}https://elevenlabs.io/app/settings/api-keys${RESET}"
     echo ""
 
-    if prompt_confirm "Add an ElevenLabs API key for premium voice?"; then
-        local eleven_key
-        eleven_key=$(prompt_secret "Enter your ElevenLabs API key:")
-        if [[ -n "$eleven_key" ]]; then
-            print_ok "ElevenLabs key received"
-            echo ""
-            echo -e "  ${WHITE}Enter your key in the iOS app:${RESET}"
-            echo -e "  ${DIM}Settings → Voice → ElevenLabs Key → paste key${RESET}"
-            echo -e "  ${DIM}Then select your preferred voice from the picker.${RESET}"
-            echo ""
-            echo -e "  ${DIM}Using ${LIGHT_ORANGE}eleven_flash_v2_5${RESET} ${DIM}model for low-latency responses.${RESET}"
-            echo -e "  ${DIM}Voice + settings persist between app launches.${RESET}"
-        fi
-    else
-        print_dim "Skipped — the app will use Apple's built-in TTS"
-        print_dim "You can add ElevenLabs later in the iOS app Settings → Voice"
-    fi
+    echo -e "  ${WHITE}Enter your key in the iOS app:${RESET}"
+    echo -e "  ${DIM}Settings → Voice → ElevenLabs Key → paste key${RESET}"
+    echo -e "  ${DIM}Then select your preferred voice from the picker.${RESET}"
+    echo -e "  ${DIM}Without a key, the app uses Apple's built-in TTS.${RESET}"
 }
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -886,11 +874,13 @@ show_summary() {
     echo -e "  ${DIM}  Uses Claude API directly — no Claude Code needed${RESET}"
     echo ""
     echo -e "  ${WHITE}Start the gateway:${RESET}"
-    echo -e "    ${CYAN}cd \"$(pwd)/server\" && npm start${RESET}"
+    echo -e "    ${CYAN}cd \"$SCRIPT_DIR/server\" && npm start${RESET}"
     echo ""
-    echo -e "  ${WHITE}Or:${RESET}"
-    echo -e "    ${CYAN}./start.sh${RESET}"
-    echo ""
+    if [[ -f "$SCRIPT_DIR/start.sh" ]]; then # Channel Mode doesn't write it
+        echo -e "  ${WHITE}Or:${RESET}"
+        echo -e "    ${CYAN}\"$SCRIPT_DIR/start.sh\"${RESET}"
+        echo ""
+    fi
     echo -e "  ${WHITE}Endpoints:${RESET}"
     echo -e "    ${DIM}Health${RESET}  ${CYAN}http://${hostname}.local:18790/health${RESET}"
     echo -e "    ${DIM}Tools${RESET}   ${CYAN}http://${hostname}.local:18790/tools${RESET}"
