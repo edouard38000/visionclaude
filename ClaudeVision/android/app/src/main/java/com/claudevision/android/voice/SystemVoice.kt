@@ -43,6 +43,7 @@ class SystemVoice(context: Context) {
     }
 
     fun stop() {
+        pending = null
         tts.stop()
     }
 

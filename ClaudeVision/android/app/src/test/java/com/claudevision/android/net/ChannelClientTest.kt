@@ -14,6 +14,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,26 +30,35 @@ import java.util.concurrent.TimeUnit
 class ChannelClientTest {
     private val server = MockWebServer()
     private val fromPhone = LinkedBlockingQueue<String>()
-    private var serverSocket: WebSocket? = null
+    @Volatile private var serverSocket: WebSocket? = null
     private lateinit var client: ChannelClient
     private val received = LinkedBlockingQueue<ChannelMessage>()
+    private val lost = LinkedBlockingQueue<Boolean>()
+
+    /** One connection the channel takes: it says "connected" and keeps what the phone sends. */
+    private fun upgrade() = MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            serverSocket = webSocket
+            webSocket.send("""{"type":"status","status":"connected"}""")
+        }
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            fromPhone.add(text)
+        }
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+        }
+    })
+
+    private fun client(onLost: (Boolean) -> Unit) = ChannelClient(
+        ChannelConfig(address = server.hostName, port = server.port, channelToken = "secret"),
+        retryWaits = listOf(0, 0),
+        onLost = onLost,
+    ) { received.add(it) }
 
     @Before fun setUp() {
-        server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                serverSocket = webSocket
-                webSocket.send("""{"type":"status","status":"connected"}""")
-            }
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                fromPhone.add(text)
-            }
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                webSocket.close(1000, null)
-            }
-        }))
+        server.enqueue(upgrade())
         server.start()
-        val config = ChannelConfig(address = server.hostName, port = server.port, channelToken = "secret")
-        client = ChannelClient(config) { received.add(it) }
+        client = client { retrying -> lost.add(retrying) }
     }
 
     @After fun tearDown() {
@@ -56,6 +67,7 @@ class ChannelClientTest {
     }
 
     private fun next(): ChannelMessage = received.poll(5, TimeUnit.SECONDS) ?: error("no message from the channel")
+    private fun nextLoss(): Boolean = lost.poll(5, TimeUnit.SECONDS) ?: error("the lost connection was not reported")
 
     @Test fun connectsWithTheTokenAndReportsConnected() {
         client.connect()
@@ -101,5 +113,49 @@ class ChannelClientTest {
         val reply = next() as ChannelMessage.Reply
         assertEquals("A mug.", reply.text)
         assertEquals("http://${server.hostName}:${server.port}/voice/abc?token=secret", reply.audioUrl)
+    }
+
+    // Losing the connection (#56)
+
+    @Test fun aLostConnectionIsReportedUntilTheLastAttemptFails() {
+        client.connect()
+        next()
+        server.shutdown()
+        assertEquals("two more attempts, then it gives up", listOf(true, true, false), List(3) { nextLoss() })
+        assertFalse(client.isConnected.value)
+    }
+
+    @Test fun aConnectionTheChannelClosesIsMadeAgain() {
+        server.enqueue(upgrade())
+        client.connect()
+        next()
+        serverSocket!!.close(1001, null)
+        assertTrue(nextLoss())
+        assertEquals(ChannelMessage.Status("connected"), next())
+    }
+
+    /** Disconnect, then Connect, before the retry's time has come. */
+    @Test fun anOldRetryDoesNotCutANewConnection() {
+        repeat(2) { server.enqueue(upgrade()) }
+        client = client { retrying ->
+            client.disconnect()
+            client.connect()
+            next()
+            lost.add(retrying)
+        }
+        client.connect()
+        next()
+        serverSocket!!.close(1001, null)
+        nextLoss()
+        assertNull("the old retry connected once more", received.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    /** What OkHttp throws on used to crash the app (#54): a bad host or port, a letter no header can carry. */
+    @Test fun whatCannotBeSentIsALostConnectionNotACrash() {
+        for (config in listOf(ChannelConfig("mac local"), ChannelConfig("mac.local", port = 99999), ChannelConfig("mac.local", channelToken = "é"))) {
+            client.config = config
+            client.connect()
+            assertFalse(nextLoss())
+        }
     }
 }

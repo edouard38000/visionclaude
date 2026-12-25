@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppSettings(
     val address: String = "",
-    val port: Int = ChannelConfig.DEFAULT_PORT,
+    /** null when the field is left empty: the default port is used. */
+    val port: Int? = ChannelConfig.DEFAULT_PORT,
     val channelToken: String = "",
     /** The Brain picked in Settings; Claude Code over the channel by default. */
     val brain: BrainChoice = BrainChoice.ClaudeCode,
@@ -20,11 +21,14 @@ data class AppSettings(
     /** "phone" or "meta". */
     val glasses: String = GLASSES_PHONE,
 ) {
-    val channel: ChannelConfig get() = ChannelConfig(address, port, channelToken)
+    val channel: ChannelConfig get() = ChannelConfig(address, port ?: ChannelConfig.DEFAULT_PORT, channelToken)
 
-    /** Ready to connect: an Address, and for Claude Code a Channel Token. */
+    /** The Port field as typed (#55), empty while it is being retyped. Nine digits always fit an Int. */
+    fun withPort(typed: String): AppSettings = copy(port = typed.filter(Char::isDigit).take(9).toIntOrNull())
+
+    /** Ready to connect: a usable Address and Port, and for Claude Code a Channel Token. */
     val isComplete: Boolean
-        get() = address.isNotBlank() && (brain != BrainChoice.ClaudeCode || channelToken.isNotBlank())
+        get() = channel.problem == null && (brain != BrainChoice.ClaudeCode || channelToken.isNotBlank())
 
     companion object {
         const val GLASSES_PHONE = "phone"
