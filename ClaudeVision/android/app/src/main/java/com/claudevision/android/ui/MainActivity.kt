@@ -7,12 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meta.wearable.dat.core.Wearables
 import com.meta.wearable.dat.core.types.Permission
 import com.meta.wearable.dat.core.types.PermissionStatus
@@ -55,10 +59,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 var showSettings by remember { mutableStateOf(!session.settings.value.isComplete) }
-                if (showSettings) {
-                    SettingsScreen(session, activity = this, onDone = { showSettings = false })
-                } else {
-                    SessionScreen(session, onSettings = { showSettings = true })
+                val state by session.state.collectAsStateWithLifecycle()
+                // Talking is hands-free, so nobody touches the screen. Only while connected, to spare the battery.
+                Box(if (state.connection == Connection.CONNECTED) Modifier.keepScreenOn() else Modifier) {
+                    if (showSettings) {
+                        SettingsScreen(session, activity = this@MainActivity, onDone = { showSettings = false })
+                    } else {
+                        SessionScreen(session, onSettings = { showSettings = true })
+                    }
                 }
             }
         }

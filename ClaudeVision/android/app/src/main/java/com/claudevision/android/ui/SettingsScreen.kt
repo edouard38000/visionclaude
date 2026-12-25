@@ -31,13 +31,23 @@ import com.claudevision.android.core.AppSettings
 import com.claudevision.android.core.BrainChoice
 import com.claudevision.android.core.BrainRouter
 import com.claudevision.android.core.ChannelConfig
+import com.claudevision.android.core.ChannelConfig.Problem
+import kotlinx.coroutines.delay
+
+private const val TYPING_PAUSE_MS = 800L
 
 @Composable
 fun SettingsScreen(session: SessionViewModel, activity: Activity, onDone: () -> Unit) {
     val settings by session.settings.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
-    LaunchedEffect(settings.address) { if (settings.address.isNotBlank()) session.refreshBrains() }
-    val addressHasScheme = settings.address.contains("://")
+    val problem = settings.channel.problem
+    val badAddress = problem == Problem.ADDRESS && settings.address.isNotEmpty()
+    // Once the typing pauses: the question carries the token, and not every half-typed address should get it.
+    LaunchedEffect(settings.channel) {
+        if (problem != null) return@LaunchedEffect
+        delay(TYPING_PAUSE_MS)
+        session.refreshBrains()
+    }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -52,15 +62,21 @@ fun SettingsScreen(session: SessionViewModel, activity: Activity, onDone: () -> 
             Section("Computer")
             OutlinedTextField(
                 settings.address, { v -> session.updateSettings { it.copy(address = v.trim()) } },
-                Modifier.fillMaxWidth(), label = { Text("Address") },
-                supportingText = { Text("Tailscale name or IP, or a full https://…ts.net address") }, singleLine = true,
+                Modifier.fillMaxWidth(), label = { Text("Address") }, isError = badAddress, singleLine = true,
+                supportingText = { Text(if (badAddress) Problem.ADDRESS.message else "Tailscale name or IP, or a full https://…ts.net address") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
             OutlinedTextField(
-                settings.port.toString(),
-                { v -> session.updateSettings { it.copy(port = v.filter(Char::isDigit).toIntOrNull() ?: ChannelConfig.DEFAULT_PORT) } },
-                Modifier.fillMaxWidth(), label = { Text("Port") }, enabled = !addressHasScheme, singleLine = true,
-                supportingText = { if (addressHasScheme) Text("The full address sets the port") },
+                settings.port?.toString().orEmpty(), { v -> session.updateSettings { it.withPort(v) } },
+                Modifier.fillMaxWidth(), label = { Text("Port") }, isError = problem == Problem.PORT, singleLine = true,
+                enabled = settings.channel.usesPort,
+                supportingText = {
+                    when {
+                        problem == Problem.PORT -> Text(Problem.PORT.message)
+                        !settings.channel.usesPort -> Text("The address sets the port")
+                        settings.port == null -> Text("While this is empty, ${ChannelConfig.DEFAULT_PORT} is used")
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             OutlinedTextField(

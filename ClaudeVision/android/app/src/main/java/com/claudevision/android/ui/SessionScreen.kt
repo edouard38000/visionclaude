@@ -83,7 +83,7 @@ fun SessionScreen(session: SessionViewModel, onSettings: () -> Unit) {
             if (state.connection == Connection.CONNECTED) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(typed, { typed = it }, Modifier.weight(1f), placeholder = { Text("Type instead") }, singleLine = true)
-                    Button(onClick = { session.sendText(typed); typed = "" }, enabled = typed.isNotBlank()) { Text("Send") }
+                    Button(onClick = { if (session.sendText(typed)) typed = "" }, enabled = typed.isNotBlank() && state.canSend) { Text("Send") }
                 }
             }
 

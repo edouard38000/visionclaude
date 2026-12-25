@@ -578,6 +578,7 @@ By using the Wearables Device Access Toolkit, you agree to the [Meta Wearables D
 The Android app (`ClaudeVision/android/`, Kotlin and Jetpack Compose, Android 10 or later) speaks the same channel protocol as the iPhone app, so the same channel and gateway serve both.
 
 - **Address, Port, Channel Token**: the same three settings as on iOS. A full `https://…ts.net` Address works too ([Tailscale](#use-it-away-from-home-tailscale): install Tailscale on the Android phone as well).
+- **Connection**: the screen stays on while the app is connected. With Claude Code, if the computer goes away, the app tries again five times, then says so and shows **Connect**. With a gateway Brain, you notice at your next question.
 - **Look**: Claude asks for a Frame only when it needs to see. Frames are downscaled the same way (1024 px long edge, 1920 px for a high-detail Look, JPEG quality 0.85).
 - **Voice**: on-device speech recognition (Android 12+ uses the on-device recognizer, older phones prefer offline), and the streamed Reply voice. The phone's own text-to-speech takes over when the stream doesn't start within 10 seconds or the phone is offline.
 - **Brains**: Claude Code (the channel) or any gateway Brain from `/config`, with the same fallback order as iOS. Phone-only (an on-device model) is not on Android yet.
@@ -667,7 +668,6 @@ ClaudeVision/
 ## Roadmap
 
 - [ ] Meta glasses: keep streaming in the background and with the phone locked ([#65](https://github.com/edouard38000/visionclaude/pull/65))
-- [ ] Android fixes from the end-to-end test ([#54](https://github.com/edouard38000/visionclaude/issues/54), [#55](https://github.com/edouard38000/visionclaude/issues/55), [#56](https://github.com/edouard38000/visionclaude/issues/56), [#57](https://github.com/edouard38000/visionclaude/issues/57))
 - [ ] Test script that sets the default local models ([#12](https://github.com/edouard38000/visionclaude/issues/12))
 - [ ] Phone-only Brain on Android
 - [ ] Try the Mentra Live and Brilliant Labs Halo adapters on the real glasses

@@ -1,5 +1,6 @@
 package com.claudevision.android.net
 
+import com.claudevision.android.core.BrainRouter
 import com.claudevision.android.core.ChannelConfig
 import com.claudevision.android.core.OfferedBrain
 import kotlinx.coroutines.test.runTest
@@ -11,6 +12,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -65,6 +67,25 @@ class GatewayClientTest {
             fail("expected an error")
         } catch (e: GatewayException) {
             assertEquals(502, e.statusCode)
+        }
+    }
+
+    /** A Wi-Fi sign-in page and any other server at this Address answer 200 too. */
+    @Test fun anAnswerThatIsNotTheGatewaysIsAnErrorToShow() = runTest {
+        val page = "<html>Sign in to this Wi-Fi</html>"
+        assertUnreadable(page) { client.chat("hello", emptyList()) }
+        assertUnreadable("""{"ok":true}""") { client.chat("hello", emptyList()) }
+        assertUnreadable(page) { client.fetchConfig() }
+    }
+
+    private suspend fun assertUnreadable(answer: String, ask: suspend () -> Unit) {
+        server.enqueue(MockResponse().setBody(answer))
+        try {
+            ask()
+            fail("expected an error")
+        } catch (e: GatewayException) {
+            assertEquals(200, e.statusCode)
+            assertFalse("every Brain is behind this Address: no other one is tried", BrainRouter.shouldFallBack(e.statusCode))
         }
     }
 }

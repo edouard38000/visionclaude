@@ -3,6 +3,7 @@ package com.claudevision.android.core
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,5 +32,27 @@ class AppSettingsTest {
         assertFalse(AppSettings(address = "mac.local").isComplete)
         assertTrue(AppSettings(address = "mac.local", channelToken = "t").isComplete)
         assertTrue(AppSettings(address = "mac.local", brain = BrainChoice.Gateway("ollama")).isComplete)
+    }
+
+    @Test fun anAddressOrPortThatCannotWorkIsNotReady() {
+        assertFalse(AppSettings(address = "mac local", channelToken = "t").isComplete)
+        assertFalse(AppSettings(address = "mac.local", port = 99999, channelToken = "t").isComplete)
+        assertFalse(AppSettings(address = "mac.local", port = 99999, brain = BrainChoice.Gateway("ollama")).isComplete)
+    }
+
+    @Test fun thePortCanBeDeletedAndRetyped() {
+        val empty = AppSettings(address = "mac.local", channelToken = "t").withPort("")
+        assertNull(empty.port)
+        assertEquals("left empty it is the default", 18790, empty.channel.port)
+        assertTrue(empty.isComplete)
+
+        val retyped = listOf("8", "87", "879", "8790").fold(empty) { s, typed -> s.withPort(typed) }
+        assertEquals(8790, retyped.channel.port)
+    }
+
+    @Test fun aPortTooLongForANumberIsRefusedNotSwappedForTheDefault() {
+        for (typed in listOf("1879518790", "99999999999999999999")) {
+            assertEquals(typed, ChannelConfig.Problem.PORT, AppSettings(address = "mac.local").withPort(typed).channel.problem)
+        }
     }
 }
