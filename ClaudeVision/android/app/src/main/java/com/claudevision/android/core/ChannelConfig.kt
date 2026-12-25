@@ -1,5 +1,6 @@
 package com.claudevision.android.core
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URI
 import java.net.URLEncoder
 
@@ -32,6 +33,27 @@ data class ChannelConfig(
                 return Endpoint(secure, host, ownPort ?: if (secure) null else port)
             }
             return Endpoint(secure = false, host = raw, port = port)
+        }
+
+    /** What keeps anything from connecting, in words for the screen. */
+    enum class Problem(val message: String) {
+        ADDRESS("This address can't be used: check it for spaces and typos"),
+        PORT("The port has to be a number from 1 to 65535"),
+    }
+
+    /** Whether [port] counts: not when the Address has its own or is https. No Address can have port -1. */
+    val usesPort: Boolean get() = copy(port = -1).endpoint.port == -1
+
+    /**
+     * The one rule for a usable Address and Port, null when both are (#54). OkHttp
+     * throws on a URL it can't read, so its own parser has the last word: it has to
+     * find a host and a port, and nothing after them.
+     */
+    val problem: Problem?
+        get() = when {
+            usesPort && port !in 1..65535 -> Problem.PORT
+            baseUrl.toHttpUrlOrNull().let { it == null || it != it.resolve("/") } -> Problem.ADDRESS
+            else -> null
         }
 
     private fun url(secureScheme: String, plainScheme: String, path: String): String {

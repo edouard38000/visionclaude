@@ -1,4 +1,5 @@
-// /files/<name>: files from the outbox (Reply voice audio, attachments).
+// /files/<name>: files from the outbox. Nothing puts files there any more (the
+// Reply voice streams from /voice/<id>); this serves what older versions left.
 // Behind the token check (authGuard in routes/index.ts runs first).
 import { readFileSync } from 'fs'
 import { extname, join } from 'path'

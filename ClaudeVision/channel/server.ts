@@ -11,7 +11,6 @@
  *  - Text messages (voice transcriptions)
  *  - Image uploads (camera frames, glasses frames)
  *  - Voice + image combo (describe what I see)
- *  - File attachments
  *  - ElevenLabs TTS for voice responses
  *
  * Modules: config (paths, .env), auth (channel token), channel (MCP server,

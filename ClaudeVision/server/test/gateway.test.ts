@@ -347,6 +347,37 @@ test("BRAIN picks the Brain; an unknown one stops the gateway at startup", async
   expect(stderr).toContain("Known Brains: anthropic");
 });
 
+test("with GATEWAY_API_KEY set, only a request that sends the key is answered, in either header", async () => {
+  const KEY = "made-up-gateway-key";
+  const port = freePort();
+  const locked = Bun.spawn([process.execPath, GATEWAY_ENTRY], {
+    cwd: tempDir,
+    env: { ...gatewayEnv, PORT: String(port), GATEWAY_API_KEY: KEY },
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  const config = async (headers: Record<string, string>) => {
+    const res = await fetch(`http://127.0.0.1:${port}/config`, { headers });
+    return { status: res.status, body: (await res.json()) as Json };
+  };
+  try {
+    await waitForHealth(`http://127.0.0.1:${port}/health`); // needs no key
+
+    const refusal = await config({});
+    expect(refusal.status).toBe(401);
+    expect(await config({ "x-gateway-key": "wrong" })).toEqual(refusal);
+    expect(await config({ authorization: "Bearer wrong" })).toEqual(refusal);
+
+    expect((await config({ "x-gateway-key": KEY })).status).toBe(200);
+    expect((await config({ authorization: `Bearer ${KEY}` })).status).toBe(200);
+    // Something between the phone and the gateway may use Authorization for itself.
+    expect((await config({ "x-gateway-key": KEY, authorization: "Basic cHJveHk=" })).status).toBe(200);
+  } finally {
+    locked.kill();
+    await locked.exited;
+  }
+}, 30_000);
+
 // ── First-run onboarding (#35) ──
 
 test("/onboarding/specs reports the computer and the model the table picks", async () => {

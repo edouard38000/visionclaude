@@ -3,8 +3,9 @@ import { c } from "./console-theme.js";
 
 // ── Gateway Auth Middleware ──────────────────────────────────────────
 // Optional API key auth. If GATEWAY_API_KEY is set in .env, all
-// non-health endpoints require it via X-Gateway-Key header.
-// If not set, all requests are allowed (localhost-only use).
+// non-health endpoints require it, as "Authorization: Bearer <key>" (like the
+// channel's token) or in an X-Gateway-Key header.
+// If not set, everyone who can reach the gateway may use it.
 
 export function gatewayAuth() {
   const gatewayKey = process.env.GATEWAY_API_KEY || "";
@@ -16,23 +17,22 @@ export function gatewayAuth() {
       return;
     }
 
-    // If no key configured, allow all (localhost mode)
+    // If no key configured, allow all
     if (!gatewayKey) {
       next();
       return;
     }
 
-    // Check header
-    const provided = req.headers["x-gateway-key"] as string;
-    if (provided === gatewayKey) {
+    // Either header will do
+    if (req.headers.authorization === `Bearer ${gatewayKey}` || req.headers["x-gateway-key"] === gatewayKey) {
       next();
       return;
     }
 
-    console.log(
-      c.warn(`[Auth] Rejected request to ${req.path} — invalid or missing X-Gateway-Key`)
-    );
-    res.status(401).json({ error: "Unauthorized — provide X-Gateway-Key header" });
+    console.log(c.warn(`[Auth] Rejected request to ${req.path}: wrong or missing gateway key`));
+    res.status(401).json({
+      error: "Unauthorized: send the gateway key as 'Authorization: Bearer <key>' or in an X-Gateway-Key header",
+    });
   };
 }
 

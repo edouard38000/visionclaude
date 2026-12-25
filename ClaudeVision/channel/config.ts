@@ -9,7 +9,7 @@ export const PORT = Number(process.env.VISIONCLAUDE_PORT ?? 18790)
 export const STATE_DIR =
   process.env.VISIONCLAUDE_STATE_DIR ?? join(homedir(), '.claude', 'channels', 'visionclaude')
 export const INBOX_DIR = join(STATE_DIR, 'inbox') // images from phone
-export const OUTBOX_DIR = join(STATE_DIR, 'outbox') // files from Claude
+export const OUTBOX_DIR = join(STATE_DIR, 'outbox') // what /files/ serves
 export const ENV_FILE = join(STATE_DIR, '.env')
 
 try {

@@ -18,11 +18,15 @@ import java.util.concurrent.TimeUnit
  * Channel mode: the WebSocket to the Claude Code session on the computer (iOS
  * ClaudeBridge). Connects to /ws with the Channel Token as a bearer header and
  * ?token=, hands every message it understands to [onMessage] (on OkHttp's thread),
- * sends Utterances and Look answers, pings every 30 s and reconnects up to 5 times.
+ * sends Utterances and Look answers and pings every 30 s. A lost connection goes to
+ * [onLost] and is tried again after each of [retryWaits] (ms). onLost(false): that
+ * was the last attempt, nothing more happens until [connect].
  */
 class ChannelClient(
     @Volatile var config: ChannelConfig,
     private val http: OkHttpClient = defaultHttp,
+    private val retryWaits: List<Long> = listOf(2_000, 4_000, 6_000, 8_000, 10_000),
+    private val onLost: (retrying: Boolean) -> Unit,
     private val onMessage: (ChannelMessage) -> Unit,
 ) {
     private val _isConnected = MutableStateFlow(false)
@@ -30,25 +34,27 @@ class ChannelClient(
 
     private val reconnects = Executors.newSingleThreadScheduledExecutor { Thread(it, "channel-reconnect").apply { isDaemon = true } }
     @Volatile private var socket: WebSocket? = null
-    @Volatile private var manualDisconnect = false
     @Volatile private var attempts = 0
 
-    fun connect() {
-        manualDisconnect = false
+    @Synchronized fun connect() {
         attempts = 0
         open()
     }
 
     private fun open() {
         socket?.cancel()
-        val request = Request.Builder().url(config.wsUrl).apply {
-            config.authHeaders.forEach { (name, value) -> header(name, value) }
-        }.build()
+        socket = null
+        _isConnected.value = false
+        // OkHttp throws on what it can't send, such as a token with an accent: no connection, but no crash either.
+        val request = runCatching {
+            Request.Builder().url(config.wsUrl).apply {
+                config.authHeaders.forEach { (name, value) -> header(name, value) }
+            }.build()
+        }.getOrNull() ?: return onLost(false)
         socket = http.newWebSocket(request, listener)
     }
 
-    fun disconnect() {
-        manualDisconnect = true
+    @Synchronized fun disconnect() {
         socket?.close(1001, null)
         socket = null
         _isConnected.value = false
@@ -75,22 +81,29 @@ class ChannelClient(
             onMessage(message)
         }
 
+        /** The channel is closing: OkHttp only calls [onClosed] once the phone has closed its side too. */
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+        }
+
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = dropped(webSocket)
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = dropped(webSocket)
     }
 
-    private fun dropped(webSocket: WebSocket) {
+    @Synchronized private fun dropped(webSocket: WebSocket) {
         if (webSocket !== socket) return
         _isConnected.value = false
-        if (manualDisconnect || attempts >= MAX_RECONNECTS) return
-        attempts += 1
-        val delay = minOf(attempts * 2L, 10L)
-        reconnects.schedule({ if (!manualDisconnect) open() }, delay, TimeUnit.SECONDS)
+        val wait = retryWaits.getOrNull(attempts++)
+        onLost(wait != null)
+        if (wait != null) reconnects.schedule({ retry(webSocket) }, wait, TimeUnit.MILLISECONDS)
+    }
+
+    /** Unless Disconnect or a new Connect came first: then [lost] is no longer the socket. */
+    @Synchronized private fun retry(lost: WebSocket) {
+        if (socket === lost) open()
     }
 
     companion object {
-        const val MAX_RECONNECTS = 5
-
         val defaultHttp: OkHttpClient = OkHttpClient.Builder()
             .pingInterval(30, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)

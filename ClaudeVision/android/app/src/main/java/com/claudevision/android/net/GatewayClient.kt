@@ -6,6 +6,7 @@ import com.claudevision.android.core.ChatResponse
 import com.claudevision.android.core.GatewayConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -17,7 +18,7 @@ import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
-/** A gateway answer that was not 200. [statusCode] 0: no answer at all. */
+/** A gateway answer that was not 200, or was but can't be read. [statusCode] 0: no answer at all. */
 class GatewayException(val statusCode: Int, message: String) : IOException(message)
 
 /** Gateway mode (iOS ClaudeBridge REST half): /chat, and /config for the Brain picker (#30). */
@@ -31,12 +32,12 @@ class GatewayClient(
 
     suspend fun chat(text: String, images: List<ByteArray>): ChatResponse {
         val body = ChatRequest(text, images.map { Base64.getEncoder().encodeToString(it) }, conversationId)
-        val response = json.decodeFromString(ChatResponse.serializer(), post(config.chatUrl, json.encodeToString(ChatRequest.serializer(), body), timeoutSeconds = 60))
+        val response = read(ChatResponse.serializer(), post(config.chatUrl, json.encodeToString(ChatRequest.serializer(), body), timeoutSeconds = 60))
         conversationId = response.conversation_id
         return response
     }
 
-    suspend fun fetchConfig(): GatewayConfig = json.decodeFromString(GatewayConfig.serializer(), get(config.configUrl))
+    suspend fun fetchConfig(): GatewayConfig = read(GatewayConfig.serializer(), get(config.configUrl))
 
     /** Makes the gateway answer with Brain [name] from the next message on. */
     suspend fun useBrain(name: String) {
@@ -45,6 +46,13 @@ class GatewayClient(
 
     fun resetConversation() {
         conversationId = null
+    }
+
+    /** A Wi-Fi sign-in page and any other server at this Address answer 200 too: an error to show, like any other. */
+    private fun <T> read(type: DeserializationStrategy<T>, answer: String): T = try {
+        json.decodeFromString(type, answer)
+    } catch (e: IllegalArgumentException) {
+        throw GatewayException(200, "Can't read the answer from ${config.baseUrl}. Is the VisionClaude gateway running there?")
     }
 
     private suspend fun get(url: String): String = call(Request.Builder().url(url).get(), timeoutSeconds = 5)
