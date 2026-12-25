@@ -101,6 +101,20 @@ struct AppleSpeechRecognizer: SpeechRecognizer {
     }
 }
 
+/// Where the running mic's sound goes; nil between turns. The tap calls it
+/// on the audio thread.
+private final class AudioSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var target: ((AVAudioPCMBuffer) -> Void)?
+    func set(_ target: ((AVAudioPCMBuffer) -> Void)?) {
+        lock.lock(); self.target = target; lock.unlock()
+    }
+    func send(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); let target = self.target; lock.unlock()
+        target?(buffer)
+    }
+}
+
 /// Speech-to-text: turns mic audio (the iOS audio route, or PCM from the
 /// glasses) into Utterances, ending one at a pause or at the recognizer's final
 /// result. Also records the Voiceprint reading through the same input.
@@ -118,11 +132,10 @@ final class SpeechToText: ObservableObject {
     var pauseThreshold: TimeInterval = 1.5
 
     private let recognizer: SpeechRecognizer
-    private let audioEngine = AVAudioEngine()
+    private let audioRouteMic: AudioRouteMic
     private var recognition: SpeechRecognition?
     private var listenPump: Task<Void, Never>?
     private var voiceprintPump: Task<Void, Never>?
-    private var tapInstalled = false
 
     private var silenceTimer: Timer?
     /// Whether the current listening session collects audio (fixed when it starts).
@@ -134,8 +147,9 @@ final class SpeechToText: ObservableObject {
     private let utteranceAudio = UtteranceAudioBuffer(maxSeconds: 30)
     private let voiceprintAudio = UtteranceAudioBuffer(maxSeconds: 45)
 
-    init(recognizer: SpeechRecognizer = AppleSpeechRecognizer()) {
+    init(recognizer: SpeechRecognizer = AppleSpeechRecognizer(), audioRouteMic: AudioRouteMic? = nil) {
         self.recognizer = recognizer
+        self.audioRouteMic = audioRouteMic ?? EngineMic()
     }
 
     // MARK: Listening
@@ -169,7 +183,7 @@ final class SpeechToText: ObservableObject {
         do {
             switch mic {
             case .audioRoute:
-                try startEngine { buffer in
+                try audioRouteMic.start { buffer in
                     recognition.append(buffer)
                     audioBuffer?.append(buffer)
                 }
@@ -199,8 +213,8 @@ final class SpeechToText: ObservableObject {
         silenceTimer = nil
         listenPump?.cancel()
         listenPump = nil
-        // The Voiceprint reading uses the same engine and tap: leave it running.
-        if !isRecordingVoiceprint { stopEngine() }
+        // The Voiceprint reading uses the same mic: leave it running.
+        if !isRecordingVoiceprint { audioRouteMic.pause() }
         recognition?.endAudio()
         recognition?.cancel()
         recognition = nil
@@ -242,7 +256,7 @@ final class SpeechToText: ObservableObject {
         buffer.reset()
         switch mic {
         case .audioRoute:
-            try startEngine { pcm in buffer.append(pcm) }
+            try audioRouteMic.start { pcm in buffer.append(pcm) }
         case .pcm(let stream):
             voiceprintPump = Task.detached(priority: .userInitiated) {
                 for await pcm in stream { buffer.append(pcm) }
@@ -256,7 +270,7 @@ final class SpeechToText: ObservableObject {
         if isRecordingVoiceprint {
             voiceprintPump?.cancel()
             voiceprintPump = nil
-            stopEngine()
+            audioRouteMic.pause()
             isRecordingVoiceprint = false
         }
         let audio = voiceprintAudio.snapshot()
@@ -264,14 +278,51 @@ final class SpeechToText: ObservableObject {
         return audio
     }
 
-    // MARK: iOS audio route
+    /// Really turns the mic off. It can then only be turned back on with the
+    /// app in the foreground.
+    func turnMicOff() {
+        audioRouteMic.turnOff()
+    }
+}
 
-    private func startEngine(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+// MARK: - iOS audio route
+
+/// The mic of the iOS audio route (`MicInput.audioRoute`). It stays on between
+/// turns: iOS refuses to START recording while the app is in the background or
+/// the phone is locked (com.apple.coreaudio.avfaudio). Behind a protocol so the
+/// tests can tell whether it is on without opening a real one.
+@MainActor
+protocol AudioRouteMic: AnyObject {
+    /// Sends the mic's sound to `onBuffer`, on the audio thread, turning it on if it is off.
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws
+    /// Between turns: the mic keeps running, its sound goes nowhere.
+    func pause()
+    /// Really turns the mic off.
+    func turnOff()
+}
+
+/// The real one: a tap on an AVAudioEngine's input.
+@MainActor
+private final class EngineMic: AudioRouteMic {
+    private let audioEngine = AVAudioEngine()
+    private var tapInstalled = false
+    private var tapFormat: AVAudioFormat?
+    private let sink = AudioSink()
+
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
+        let inputNode = audioEngine.inputNode
+        // Still running from the last turn on the same route: just point it at
+        // the new listener.
+        let current = inputNode.outputFormat(forBus: 0)
+        if tapInstalled, audioEngine.isRunning, let tapFormat,
+           tapFormat.sampleRate == current.sampleRate, tapFormat.channelCount == current.channelCount {
+            sink.set(onBuffer)
+            return
+        }
         // Reset to pick up the current route (iPhone mic vs Bluetooth).
         // A second tap on the input node crashes: drop the old one first.
-        stopEngine()
+        turnOff()
         audioEngine.reset()
-        let inputNode = audioEngine.inputNode
         // The node's ACTUAL format adapts to the active route
         // (iPhone mic = 48 kHz, Bluetooth HFP = 16 kHz).
         let format = inputNode.outputFormat(forBus: 0)
@@ -280,16 +331,25 @@ final class SpeechToText: ObservableObject {
             throw NSError(domain: "SpeechToText", code: -1,
                           userInfo: [NSLocalizedDescriptionKey: "Audio input not ready — try again"])
         }
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in onBuffer(buffer) }
+        sink.set(onBuffer)
+        let sink = self.sink
+        inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in sink.send(buffer) }
         tapInstalled = true
+        tapFormat = format
         audioEngine.prepare()
         try audioEngine.start()
     }
 
-    private func stopEngine() {
+    func pause() {
+        sink.set(nil)
+    }
+
+    func turnOff() {
+        sink.set(nil)
         guard tapInstalled else { return }
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
         tapInstalled = false
+        tapFormat = nil
     }
 }
