@@ -127,9 +127,9 @@ Point your camera at something and say *"What am I looking at?"* — Claude desc
    On a Mac with the Tailscale app from tailscale.com, a `tailscale` command that crashes with "bundleIdentifier is unknown" is a link to the app's binary: run it by its full path instead, `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 18790`.
 3. In the iOS app → Settings, paste that whole `https://…ts.net` address into **Address**. The port comes with it, so **Port** is ignored. Keep the same **Channel Token**.
 
-The app then talks https and wss for everything (messages, Frames, files, the Reply voice). A bare name or IP in **Address** still connects the old way, on your Wi-Fi with **Port**.
+The app then talks https and wss for everything (messages, Frames, the Reply voice). A bare name or IP in **Address** still connects the old way, on your Wi-Fi with **Port**.
 
-**Use the https address, not the Tailscale IP.** iOS lets the app use plain http only on the local network (a `.local` name or a `192.168…`, `10…` or `172.16–31…` IP). A Tailscale IP (`100.x.y.z`) or a `…ts.net` name typed without `https://` gets blocked: the chat may still connect, but Frames, files and the Reply voice never reach the computer. Settings shows a warning under **Address** when this happens.
+**Use the https address, not the Tailscale IP.** iOS lets the app use plain http only on the local network (a `.local` name or a `192.168…`, `10…` or `172.16–31…` IP). A Tailscale IP (`100.x.y.z`) or a `…ts.net` name typed without `https://` gets blocked: the chat may still connect, but Frames and the Reply voice never reach the computer. Settings shows a warning under **Address** when this happens.
 
 ### Windows (community-tested)
 
@@ -202,6 +202,7 @@ The Windows fixes are ported from the [Quentin1312](https://github.com/Quentin13
 ### Security
 - **Shared secret token** — auto-generated, required for all connections
 - Token stored at `~/.claude/channels/visionclaude/.channel-token` (owner-only permissions)
+- Pictures from the phone stay on your computer for 7 days, in `~/.claude/channels/visionclaude/inbox`, then the channel deletes them
 - Health endpoint is public; everything else requires auth
 - The dashboard (`/`), `/token` and `/local-ip` answer only a browser on the computer itself, at `http://localhost:18790`. They refuse (403) any other peer, any Host other than `localhost`, `127.0.0.1` or `[::1]`, and any request carrying a proxy header (`X-Forwarded-For`, `Forwarded`, `Tailscale-User-Login`…). Tailscale Serve connects from 127.0.0.1 for a remote device, so its requests are refused too: the token never reaches the tailnet or the LAN. The phone never needs these routes; it uses the token you pasted into Settings.
 - Override with `VISIONCLAUDE_TOKEN=your-custom-token` env var
@@ -233,7 +234,7 @@ claude --dangerously-load-development-channels "server:visionclaude" \
 **Full hands-free** (use with care — skips ALL prompts):
 ```bash
 claude --dangerously-load-development-channels "server:visionclaude" \
-  -p bypassPermissions
+  --permission-mode bypassPermissions
 ```
 
 ---

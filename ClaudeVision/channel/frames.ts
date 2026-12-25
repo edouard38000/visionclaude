@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Source } from './channel'
 import { INBOX_DIR } from './config'
+import { deleteOldPictures } from './inbox'
 import { log } from './log'
 import { broadcast, clients, nextId } from './phones'
 
@@ -99,6 +100,7 @@ export function storeFrame(
     mkdirSync(INBOX_DIR, { recursive: true })
     const path = join(INBOX_DIR, `${Date.now()}-${source}${detail === 'high' ? '-high' : ''}${kind.ext}`)
     writeFileSync(path, bytes)
+    deleteOldPictures(INBOX_DIR)
     frame = { path, source, hash, bytes, mimeType: kind.mimeType, detail, at: new Date() }
     if (detail === 'normal') newest = frame
     log(`📷 ${source} Frame${detail === 'high' ? ' (high detail)' : ''}: ${path} (${(bytes.length / 1024).toFixed(0)}KB)`)

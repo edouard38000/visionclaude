@@ -45,10 +45,12 @@ prompt_confirm() {
     esac
 }
 
+# Callers capture the output, so only the secret goes there: the question and the
+# line break after it go to stderr.
 prompt_secret() {
-    echo -ne "  ${LIGHT_ORANGE}▸${RESET} $1 "
+    echo -ne "  ${LIGHT_ORANGE}▸${RESET} $1 " >&2
     read -rs REPLY
-    echo ""
+    echo "" >&2
     echo "$REPLY"
 }
 
@@ -874,7 +876,7 @@ show_summary() {
     echo -e "  ${WHITE}3. Copy Token + IP from dashboard → paste into iOS app Settings${RESET}"
     echo ""
     echo -e "  ${WHITE}4. For hands-free (no permission prompts):${RESET}"
-    echo -e "    ${CYAN}claude --dangerously-load-development-channels \"server:visionclaude\" -p bypassPermissions${RESET}"
+    echo -e "    ${CYAN}claude --dangerously-load-development-channels \"server:visionclaude\" --permission-mode bypassPermissions${RESET}"
     echo ""
     echo -e "  ${DIM}  Note: Requires .mcp.json in your project directory with the${RESET}"
     echo -e "  ${DIM}  visionclaude MCP server configured. See README for details.${RESET}"

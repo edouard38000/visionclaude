@@ -9,6 +9,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const TOKEN = 'test-token-0123456789abcdef'
+/** Pictures an earlier run left in the inbox: one from November 2023, one from today. */
+const OLD_PICTURE = '1700000000000-rayban.png'
+const RECENT_PICTURE = `${Date.now()}-rayban.png`
 let stateDir: string
 let port: number
 let client: Client
@@ -33,6 +36,8 @@ async function waitForHealth(url: string, ms = 10_000): Promise<void> {
 
 beforeAll(async () => {
   stateDir = mkdtempSync(join(tmpdir(), 'visionclaude-test-'))
+  mkdirSync(join(stateDir, 'inbox'))
+  for (const name of [OLD_PICTURE, RECENT_PICTURE]) writeFileSync(join(stateDir, 'inbox', name), 'picture')
   port = freePort()
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
@@ -161,40 +166,19 @@ function inboxFiles(): string[] {
   }
 }
 
-function outboxFiles(): string[] {
-  try {
-    return readdirSync(join(stateDir, 'outbox'))
-  } catch {
-    return []
-  }
-}
-
 // ── MCP tools ───────────────────────────────────────────────────────────────
 
 test('lists the reply, edit_message and look tools', async () => {
   const { tools } = await client.listTools()
   expect(tools.map(t => t.name).sort()).toEqual(['edit_message', 'look', 'reply'])
   const reply = tools.find(t => t.name === 'reply')!
+  // No option for files: the phone can't receive one.
+  expect(Object.keys(reply.inputSchema.properties ?? {}).sort()).toEqual(['reply_to', 'text'])
   expect(reply.inputSchema.required).toEqual(['text'])
 })
 
-test('reply tool copies an attached file to the outbox', async () => {
-  const src = join(stateDir, 'attach-src.txt')
-  writeFileSync(src, 'attachment body')
-  const before = new Set(outboxFiles())
-  const result = await client.callTool({ name: 'reply', arguments: { text: 'with a file', files: [src] } })
-  expect(result.isError).toBeFalsy()
-  const added = outboxFiles().filter(f => !before.has(f))
-  expect(added.length).toBe(1)
-  expect(added[0]).toMatch(/^\d+-[a-z0-9]+\.txt$/)
-  expect(readFileSync(join(stateDir, 'outbox', added[0]), 'utf8')).toBe('attachment body')
-})
-
-test('reply tool reports an error for a missing attachment', async () => {
-  const result = await client.callTool({
-    name: 'reply',
-    arguments: { text: 'bad file', files: [join(stateDir, 'does-not-exist.txt')] },
-  })
+test('a tool call that fails is reported as an error', async () => {
+  const result = await client.callTool({ name: 'reply', arguments: {} }) // no text
   expect(result.isError).toBe(true)
   const content = result.content as Array<{ type: string; text: string }>
   expect(content[0].text).toStartWith('reply: ')
@@ -232,6 +216,11 @@ test('a reply reaches every connected phone and is logged as activity', async ()
 })
 
 // ── /upload ─────────────────────────────────────────────────────────────────
+
+test('at its start the channel deletes the pictures older than 7 days', () => {
+  expect(inboxFiles()).toContain(RECENT_PICTURE)
+  expect(inboxFiles()).not.toContain(OLD_PICTURE)
+})
 
 test('upload refuses without the token', async () => {
   const form = new FormData()
